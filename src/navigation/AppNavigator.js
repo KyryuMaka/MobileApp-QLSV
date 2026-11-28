@@ -1,0 +1,220 @@
+import React from "react";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { Ionicons } from "@expo/vector-icons";
+
+// Context xác thực
+import { useAuth } from "../context/AuthContext";
+
+// Screens
+import LoginScreen from "../screens/LoginScreen";
+import StudentListScreen from "../screens/StudentListScreen";
+import StudentDetailScreen from "../screens/StudentDetailScreen";
+import StudentFormScreen from "../screens/StudentFormScreen";
+import FacultyHubScreen from "../screens/FacultyHubScreen";
+import WarningScreen from "../screens/WarningScreen";
+import AnalyticsDashboardScreen from "../screens/AnalyticsDashboardScreen";
+import StudentHomeScreen from "../screens/StudentHomeScreen";
+import StudentIdCardScreen from "../screens/StudentIdCardScreen";
+import ScheduleScreen from "../screens/ScheduleScreen";
+import ThesisScreen from "../screens/ThesisScreen";
+import InternshipScreen from "../screens/InternshipScreen";
+import RequestsScreen from "../screens/RequestsScreen";
+import EventsScreen from "../screens/EventsScreen";
+import FinanceScreen from "../screens/FinanceScreen";
+import ResearchScreen from "../screens/ResearchScreen";
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+// 1. Stack Quản lý Sinh viên (Admin & Giảng viên)
+function AdminStudentStack() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: "#ffffff" },
+        headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        headerTintColor: "#2563eb",
+        headerShadowVisible: false,
+      }}
+    >
+      <Stack.Screen name="StudentList" component={StudentListScreen} options={{ title: "Khoa CNTT - Sinh Viên" }} />
+      <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Hồ Sơ Sinh Viên" }} />
+      <Stack.Screen name="StudentForm" component={StudentFormScreen} options={({ route }) => ({ title: route.params?.mode === "edit" ? "Sửa Hồ Sơ" : "Thêm Sinh Viên" })} />
+    </Stack.Navigator>
+  );
+}
+
+// 2. Stack Portal cá nhân (Sinh viên)
+function StudentPortalStack() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: "#ffffff" },
+        headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        headerTintColor: "#2563eb",
+        headerShadowVisible: false,
+      }}
+    >
+      <Stack.Screen name="StudentHome" component={StudentHomeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Học Vụ & Bảng Điểm" }} />
+      <Stack.Screen name="StudentIdCard" component={StudentIdCardScreen} options={{ title: "Thẻ Sinh Viên Điện Tử" }} />
+    </Stack.Navigator>
+  );
+}
+
+// 3. Stack Hub Nghiệp vụ Khoa
+function HubStack() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: "#ffffff" },
+        headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        headerTintColor: "#2563eb",
+        headerShadowVisible: false,
+      }}
+    >
+      <Stack.Screen name="FacultyHub" component={FacultyHubScreen} options={{ title: "Tiện Ích & Nghiệp Vụ Khoa" }} />
+      <Stack.Screen name="AnalyticsDashboardScreen" component={AnalyticsDashboardScreen} options={{ title: "Trung Tâm Báo Cáo & Phân Tích" }} />
+      <Stack.Screen name="ScheduleScreen" component={ScheduleScreen} options={{ title: "Lịch Học & Lịch Giảng Dạy" }} />
+      <Stack.Screen name="ThesesScreen" component={ThesisScreen} options={{ title: "Khóa Luận Tốt Nghiệp" }} />
+      <Stack.Screen name="InternshipScreen" component={InternshipScreen} options={{ title: "Thực Tập Doanh Nghiệp" }} />
+      <Stack.Screen name="RequestsScreen" component={RequestsScreen} options={{ title: "Duyệt Đơn Từ Học Vụ" }} />
+      <Stack.Screen name="WarningScreen" component={WarningScreen} options={{ title: "Cảnh Báo Học Vụ" }} />
+      <Stack.Screen name="FinanceScreen" component={FinanceScreen} options={{ title: "Học Phí & Học Bổng" }} />
+      <Stack.Screen name="ResearchScreen" component={ResearchScreen} options={{ title: "Nghiên Cứu Khoa Học" }} />
+      <Stack.Screen name="EventsScreen" component={EventsScreen} options={{ title: "Sự Kiện & Điểm Rèn Luyện" }} />
+    </Stack.Navigator>
+  );
+}
+
+// 4. Tab Sinh viên - Đặt TRỰC TIẾP ScheduleScreen, KHÔNG bọc thêm Stack nữa
+function StudentTabNavigator() {
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ color, size }) => {
+          const icons = {
+            StudentTab: "person",
+            ScheduleTab: "time",
+            CardTab: "barcode",
+            EventsTab: "calendar",
+          };
+          return <Ionicons name={icons[route.name] || "ellipse"} size={size} color={color} />;
+        },
+        tabBarActiveTintColor: "#2563eb",
+        tabBarInactiveTintColor: "#94a3b8",
+        tabBarStyle: {
+          backgroundColor: "#ffffff",
+          borderTopColor: "#f1f5f9",
+          height: 60,
+          paddingBottom: 8,
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+      })}
+    >
+      <Tab.Screen
+        name="StudentTab"
+        component={StudentPortalStack}
+        options={{ title: "Trang Cá Nhân", headerShown: false }}
+      />
+      <Tab.Screen
+        name="ScheduleTab"
+        component={ScheduleScreen}
+        options={{
+          title: "Lịch Học",
+          headerShown: true,
+          headerTitle: "Thời Khóa Biểu Tuần",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        }}
+      />
+      <Tab.Screen
+        name="CardTab"
+        component={StudentIdCardScreen}
+        options={{
+          title: "Thẻ Sinh Viên",
+          headerShown: true,
+          headerTitle: "Thẻ Sinh Viên Điện Tử",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        }}
+      />
+      <Tab.Screen
+        name="EventsTab"
+        component={EventsScreen}
+        options={{
+          title: "Sự Kiện",
+          headerShown: true,
+          headerTitle: "Sự Kiện & Điểm Rèn Luyện",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+// 5. Tab Admin / Giảng viên
+function AdminTabNavigator() {
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ color, size }) => {
+          const icons = {
+            StudentsTab: "people",
+            HubTab: "grid",
+            WarningsTab: "alert-circle",
+          };
+          return <Ionicons name={icons[route.name] || "ellipse"} size={size} color={color} />;
+        },
+        tabBarActiveTintColor: "#2563eb",
+        tabBarInactiveTintColor: "#94a3b8",
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: "#ffffff",
+          borderTopColor: "#f1f5f9",
+          height: 60,
+          paddingBottom: 8,
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+      })}
+    >
+      <Tab.Screen name="StudentsTab" component={AdminStudentStack} options={{ title: "Sinh Viên" }} />
+      <Tab.Screen name="HubTab" component={HubStack} options={{ title: "Nghiệp Vụ Khoa" }} />
+      <Tab.Screen
+        name="WarningsTab"
+        component={WarningScreen}
+        options={{
+          title: "Cảnh Báo",
+          headerShown: true,
+          headerTitle: "Học Vụ & Cảnh Báo",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+// 6. Navigation Gốc DUY NHẤT: Bọc Tab bằng StackScreen tĩnh
+export default function AppNavigator() {
+  const { user } = useAuth();
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: "none" }}>
+        {!user ? (
+          <Stack.Screen name="Login" component={LoginScreen} />
+        ) : user.role === "student" ? (
+          <Stack.Screen name="StudentMain" component={StudentTabNavigator} />
+        ) : (
+          <Stack.Screen name="AdminMain" component={AdminTabNavigator} />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
