@@ -13,16 +13,17 @@ const buildRoleRules = (role, allowedKeys, startIndex) =>
 const ALL_KEYS = PERMISSIONS_TABLE.map((p) => p.key);
 
 export const ROLE_PERMISSIONS_TABLE = [
-  // super_admin: Toàn quyền nghiệp vụ + độc quyền phân quyền & quản trị IT
+  // super_admin (IT): Toàn quyền nghiệp vụ + độc quyền phân quyền + reset MK cả SV & GV
   ...buildRoleRules("super_admin", ALL_KEYS, 1),
 
-  // admin (BCN / Giáo vụ Khoa): Toàn quyền nghiệp vụ; KHÔNG có quyền phân quyền IT
+  // admin (BCN / Giáo vụ Khoa): Toàn quyền nghiệp vụ + reset MK Sinh viên; reset MK Giảng viên mặc định dành cho IT (có thể bật lại)
   ...buildRoleRules(
     "admin",
     [
       "student.create",
       "student.edit",
       "student.delete",
+      "student.reset_password",
       "lecturer.view",
       "lecturer.create",
       "lecturer.edit",
@@ -37,7 +38,7 @@ export const ROLE_PERMISSIONS_TABLE = [
     100
   ),
 
-  // lecturer (Giảng viên / CVHT): Xem danh sách GV, nhập điểm, điểm danh, duyệt đơn, gửi cảnh báo/thông báo
+  // lecturer (Giảng viên / CVHT): Xem DS GV, nhập điểm, điểm danh, duyệt đơn, gửi cảnh báo/thông báo (IT có thể bật thêm student.reset_password)
   ...buildRoleRules(
     "lecturer",
     [

@@ -28,6 +28,7 @@ import {
   EventRegistration,
   Notification,
   AlumniSurvey,
+  EmailDomain,
 } from "../models/index.js";
 
 // Đọc trực tiếp dữ liệu mẫu chuẩn từ 26 bảng tĩnh ở frontEnd/src/data/tables/
@@ -81,8 +82,9 @@ const runSeed = async () => {
     await EventRegistration.bulkCreate(TABLES.EVENT_REGISTRATIONS_TABLE);
     await Notification.bulkCreate(TABLES.NOTIFICATIONS_TABLE);
     await AlumniSurvey.bulkCreate(TABLES.ALUMNI_SURVEYS_TABLE);
+    await EmailDomain.bulkCreate(TABLES.EMAIL_DOMAINS_TABLE);
 
-    console.log("Hoàn tất nạp dữ liệu mẫu cho 26/26 bảng MySQL!");
+    console.log("Hoàn tất nạp dữ liệu mẫu cho 27/27 bảng MySQL!");
     process.exit(0);
   } catch (err) {
     console.error("Lỗi khi seed dữ liệu:", err);

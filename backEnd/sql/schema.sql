@@ -115,8 +115,10 @@ CREATE TABLE IF NOT EXISTS `users` (
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_username` (`username`),
-  CONSTRAINT `fk_users_lecturer` FOREIGN KEY (`lecturer_id`) REFERENCES `lecturers`(`id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_users_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE SET NULL
+  UNIQUE KEY `uq_users_lecturer` (`lecturer_id`),
+  UNIQUE KEY `uq_users_student` (`student_id`),
+  CONSTRAINT `fk_users_lecturer` FOREIGN KEY (`lecturer_id`) REFERENCES `lecturers`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_users_student` FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `audit_logs` (
@@ -360,6 +362,15 @@ CREATE TABLE IF NOT EXISTS `alumni_surveys` (
   `post_grad` INT NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_alumni_semester` FOREIGN KEY (`semester_id`) REFERENCES `semesters`(`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `email_domains` (
+  `id` VARCHAR(64) NOT NULL,
+  `domain` VARCHAR(120) NOT NULL,
+  `label` VARCHAR(150) NULL DEFAULT '',
+  `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_email_domains_domain` (`domain`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

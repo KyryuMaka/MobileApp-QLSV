@@ -1,6 +1,7 @@
-// Table: users (Tài khoản đăng nhập hệ thống)
-// PK: id | FK: studentId -> students.id, lecturerId -> lecturers.id
+// Table: users (Bảng tổng hợp tài khoản đăng nhập của toàn bộ Giảng viên, Sinh viên Khoa & IT)
+// PK: id | Unique: username, lecturerId, studentId | FK: studentId -> students.id, lecturerId -> lecturers.id
 export const USERS_TABLE = [
+  // Phòng IT / Quản trị hệ thống
   {
     id: "usr0",
     username: "superadmin",
@@ -12,6 +13,8 @@ export const USERS_TABLE = [
     avatar: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150",
     isActive: true,
   },
+
+  // Toàn bộ Giảng viên & Ban Chủ nhiệm Khoa (lec1 -> lec4)
   {
     id: "usr1",
     username: "admin",
@@ -35,6 +38,30 @@ export const USERS_TABLE = [
     isActive: true,
   },
   {
+    id: "usr_lec3",
+    username: "gv_anh",
+    password: "123",
+    role: "lecturer",
+    lecturerId: "lec3",
+    studentId: null,
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+  {
+    id: "usr_lec4",
+    username: "gv_nam",
+    password: "123",
+    role: "lecturer",
+    lecturerId: "lec4",
+    studentId: null,
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+
+  // Toàn bộ Sinh viên Khoa (stu1 -> stu6)
+  {
     id: "usr3",
     username: "SV001",
     password: "123",
@@ -52,6 +79,50 @@ export const USERS_TABLE = [
     role: "student",
     lecturerId: null,
     studentId: "stu2",
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+  {
+    id: "usr_stu3",
+    username: "SV003",
+    password: "123",
+    role: "student",
+    lecturerId: null,
+    studentId: "stu3",
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+  {
+    id: "usr_stu4",
+    username: "SV004",
+    password: "123",
+    role: "student",
+    lecturerId: null,
+    studentId: "stu4",
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+  {
+    id: "usr_stu5",
+    username: "SV005",
+    password: "123",
+    role: "student",
+    lecturerId: null,
+    studentId: "stu5",
+    displayName: null,
+    avatar: null,
+    isActive: true,
+  },
+  {
+    id: "usr_stu6",
+    username: "SV006",
+    password: "123",
+    role: "student",
+    lecturerId: null,
+    studentId: "stu6",
     displayName: null,
     avatar: null,
     isActive: true,

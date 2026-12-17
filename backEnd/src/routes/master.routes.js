@@ -1,5 +1,7 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import {
+  sequelize,
   Major,
   Semester,
   Subject,
@@ -338,24 +340,110 @@ router.post(
     if (!code || !req.body.fullName?.trim()) {
       return res.status(400).json({ success: false, message: "Mã giảng viên và họ tên là bắt buộc!" });
     }
-    const created = await Lecturer.create({
-      id: makeId("lec"),
-      lecturerCode: code,
-      fullName: req.body.fullName.trim(),
-      degree: req.body.degree || "ThS.",
-      title: req.body.title || "Giảng viên",
-      email: req.body.email?.trim() || "",
-      phone: req.body.phone?.trim() || "",
-      avatar: req.body.avatar || "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150",
+
+    const defaultUsername = code.toLowerCase();
+    const hashedPassword = await bcrypt.hash(req.body.defaultPassword || "123", 10);
+    let created;
+
+    await sequelize.transaction(async (t) => {
+      created = await Lecturer.create(
+        {
+          id: makeId("lec"),
+          lecturerCode: code,
+          fullName: req.body.fullName.trim(),
+          degree: req.body.degree || "ThS.",
+          title: req.body.title || "Giảng viên",
+          email: req.body.email?.trim() || "",
+          phone: req.body.phone?.trim() || "",
+          avatar:
+            req.body.avatar ||
+            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150",
+        },
+        { transaction: t }
+      );
+
+      // Tự động cấp tài khoản đăng nhập cho Giảng viên mới trong bảng tổng hợp users
+      await User.create(
+        {
+          id: makeId("usr"),
+          username: defaultUsername,
+          password: hashedPassword,
+          role: "lecturer",
+          lecturerId: created.id,
+          studentId: null,
+          displayName: null,
+          avatar: null,
+          isActive: true,
+        },
+        { transaction: t }
+      );
     });
+
     await appendAuditLog({
       actorUserId: req.user.id,
       action: "CREATE_LECTURER",
       targetType: "lecturer",
       targetId: created.id,
-      detail: `Thêm giảng viên mới ${formatLecturer(created)} (${created.lecturerCode})`,
+      detail: `Thêm giảng viên ${formatLecturer(created)} (${created.lecturerCode}) & tự động cấp tài khoản "${defaultUsername}"`,
     });
     res.status(201).json({ success: true, lecturer: await hydrateLecturer(created) });
+  })
+);
+
+// POST /api/lecturers/:id/reset-password — Chức năng Reset mật khẩu Giảng viên (phân quyền riêng: lecturer.reset_password)
+router.post(
+  "/lecturers/:id/reset-password",
+  authenticate,
+  requirePermission("lecturer.reset_password"),
+  asyncHandler(async (req, res) => {
+    const lecturer = await Lecturer.findByPk(req.params.id);
+    if (!lecturer) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ giảng viên." });
+    }
+
+    const newPassword = req.body?.newPassword || "123";
+    if (newPassword.length < 3) {
+      return res.status(400).json({ success: false, message: "Mật khẩu mới phải có ít nhất 3 ký tự!" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    let account = await User.findOne({ where: { lecturerId: lecturer.id } });
+
+    if (account) {
+      if (account.role === "super_admin" && req.user.role !== "super_admin") {
+        return res.status(403).json({
+          success: false,
+          message: "Không có quyền đặt lại mật khẩu tài khoản Super Admin!",
+        });
+      }
+      await account.update({ password: hashedPassword });
+    } else {
+      account = await User.create({
+        id: makeId("usr"),
+        username: lecturer.lecturerCode.toLowerCase(),
+        password: hashedPassword,
+        role: "lecturer",
+        lecturerId: lecturer.id,
+        studentId: null,
+        displayName: null,
+        avatar: null,
+        isActive: true,
+      });
+    }
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "RESET_LECTURER_PASSWORD",
+      targetType: "lecturer",
+      targetId: lecturer.id,
+      detail: `Reset mật khẩu giảng viên ${formatLecturer(lecturer)} (@${account.username}) về "${newPassword}"`,
+    });
+
+    res.json({
+      success: true,
+      username: account.username,
+      message: `Đã reset mật khẩu giảng viên ${formatLecturer(lecturer)} (@${account.username}) về "${newPassword}".`,
+    });
   })
 );
 

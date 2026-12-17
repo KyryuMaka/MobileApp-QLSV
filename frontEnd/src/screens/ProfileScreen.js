@@ -90,6 +90,12 @@ const PROFILE_HEADER_MAX = 200;
 const PROFILE_HEADER_MIN = 64;
 const PROFILE_SCROLL_DISTANCE = 120;
 
+const formatDateVN = (iso) => {
+  if (!iso) return "Chưa cập nhật";
+  const parts = String(iso).slice(0, 10).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+};
+
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const [studentProfile, setStudentProfile] = useState(null);
@@ -434,7 +440,7 @@ export default function ProfileScreen({ navigation }) {
               <InfoRow icon="school-outline" label="Chuyên ngành" value={studentProfile.major} />
               <InfoRow icon="calendar-outline" label="Khóa học" value={studentProfile.courseYear} />
               <InfoRow icon="male-female-outline" label="Giới tính" value={studentProfile.gender} />
-              <InfoRow icon="gift-outline" label="Ngày sinh" value={studentProfile.dob} />
+              <InfoRow icon="gift-outline" label="Ngày sinh" value={formatDateVN(studentProfile.dob)} />
               <InfoRow icon="location-outline" label="Địa chỉ" value={studentProfile.address} />
               <InfoRow icon="person-circle-outline" label="Cố vấn học tập" value={studentProfile.advisorName} />
               <InfoRow

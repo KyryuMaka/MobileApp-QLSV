@@ -16,7 +16,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import StudentCard from "../components/StudentCard";
 import { useAuth } from "../context/AuthContext";
-import { fetchStudents, deleteStudent, hasPermission } from "../services/api";
+import {
+  fetchStudents,
+  deleteStudent,
+  resetStudentPassword,
+  hasPermission,
+} from "../services/api";
 
 const getRoleBannerMeta = (role) => {
   switch (role) {
@@ -62,6 +67,7 @@ export default function StudentListScreen({ route, navigation }) {
   const canCreateStudent = hasPermission(user?.role, "student.create");
   const canEditStudent = hasPermission(user?.role, "student.edit");
   const canDeleteStudent = hasPermission(user?.role, "student.delete");
+  const canResetStudentPassword = hasPermission(user?.role, "student.reset_password");
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
   const roleMeta = getRoleBannerMeta(user?.role);
 
@@ -97,6 +103,28 @@ export default function StudentListScreen({ route, navigation }) {
   const onRefresh = () => {
     setRefreshing(true);
     loadData();
+  };
+
+  const handleConfirmResetStudentPwd = (student) => {
+    setSelectedStudentForAction(null);
+    Alert.alert(
+      "Reset mật khẩu sinh viên",
+      `Đặt lại mật khẩu đăng nhập cho sinh viên ${student.fullName} (${student.studentCode}) về mặc định "123"?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Reset mật khẩu",
+          onPress: async () => {
+            const res = await resetStudentPassword(student.id, "123");
+            if (!res.success) {
+              Alert.alert("Không thể reset", res.message);
+              return;
+            }
+            Alert.alert("Thành công", res.message || `Đã đặt lại mật khẩu cho ${student.studentCode} về "123".`);
+          },
+        },
+      ]
+    );
   };
 
   const handleConfirmDelete = (student) => {
@@ -406,6 +434,18 @@ export default function StudentListScreen({ route, navigation }) {
                   <Ionicons name="create-outline" size={20} color="#4f46e5" />
                   <Text className="text-sm font-semibold text-slate-700 ml-3">
                     Chỉnh sửa thông tin
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {canResetStudentPassword && (
+                <TouchableOpacity
+                  onPress={() => handleConfirmResetStudentPwd(selectedStudentForAction)}
+                  className="flex-row items-center py-3.5 border-b border-slate-100"
+                >
+                  <Ionicons name="key-outline" size={20} color="#d97706" />
+                  <Text className="text-sm font-semibold text-amber-700 ml-3">
+                    Reset mật khẩu sinh viên
                   </Text>
                 </TouchableOpacity>
               )}

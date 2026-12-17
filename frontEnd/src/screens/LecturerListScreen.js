@@ -20,6 +20,7 @@ import {
   createLecturer,
   updateLecturer,
   deleteLecturer,
+  resetLecturerPassword,
 } from "../services/api";
 
 const DEGREE_OPTIONS = ["ThS.", "TS.", "PGS.TS.", "GS.TS."];
@@ -31,6 +32,7 @@ export default function LecturerListScreen({ navigation }) {
   const canCreate = hasPermission(user?.role, "lecturer.create");
   const canEdit = hasPermission(user?.role, "lecturer.edit");
   const canDelete = hasPermission(user?.role, "lecturer.delete");
+  const canResetLecturerPassword = hasPermission(user?.role, "lecturer.reset_password");
 
   const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,27 @@ export default function LecturerListScreen({ navigation }) {
 
     setModalVisible(false);
     loadLecturers();
+  };
+
+  const handleResetLecturerPwd = (lec) => {
+    Alert.alert(
+      "Reset mật khẩu giảng viên",
+      `Đặt lại mật khẩu tài khoản "@${lec.accountUsername || lec.lecturerCode.toLowerCase()}" của ${lec.displayName} về mặc định "123"?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Reset mật khẩu",
+          onPress: async () => {
+            const res = await resetLecturerPassword(lec.id, "123");
+            if (!res.success) {
+              Alert.alert("Không thể reset", res.message);
+              return;
+            }
+            Alert.alert("Thành công", res.message || `Đã đặt lại mật khẩu cho ${lec.displayName} về "123".`);
+          },
+        },
+      ]
+    );
   };
 
   const handleDelete = (lec) => {
@@ -243,6 +266,7 @@ export default function LecturerListScreen({ navigation }) {
                   </View>
                   <Text className="text-xs text-indigo-600 font-semibold mt-0.5">
                     {item.title}
+                    {item.accountUsername ? ` • @${item.accountUsername}` : ""}
                   </Text>
                   <Text className="text-[11px] text-slate-500 mt-0.5">
                     Lớp cố vấn:{" "}
@@ -303,6 +327,15 @@ export default function LecturerListScreen({ navigation }) {
                   <Ionicons name="mail-outline" size={15} color="#334155" />
                   <Text className="text-xs font-bold text-slate-700 ml-1">Email</Text>
                 </TouchableOpacity>
+
+                {canResetLecturerPassword && (
+                  <TouchableOpacity
+                    onPress={() => handleResetLecturerPwd(item)}
+                    className="ml-2 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 items-center justify-center"
+                  >
+                    <Ionicons name="key-outline" size={16} color="#b45309" />
+                  </TouchableOpacity>
+                )}
 
                 {canEdit && (
                   <TouchableOpacity

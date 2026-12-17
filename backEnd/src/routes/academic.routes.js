@@ -1,4 +1,5 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import {
   sequelize,
   Student,
@@ -25,6 +26,7 @@ import {
   fetchJoinedStudentById,
   formatJoinedStudent,
   resolveUserDisplay,
+  appendAuditLog,
 } from "../utils/helpers.js";
 
 const router = Router();
@@ -103,6 +105,7 @@ router.post(
     const id = makeId("stu");
     const firstClass = body.classId ? null : await ClassRoom.findOne();
     const currentSem = await getCurrentSemester();
+    const hashedPassword = await bcrypt.hash(body.defaultPassword || "123", 10);
 
     await sequelize.transaction(async (t) => {
       await Student.create(
@@ -120,6 +123,22 @@ router.post(
           avatar:
             body.avatar ||
             "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+        },
+        { transaction: t }
+      );
+
+      // Tự động cấp tài khoản đăng nhập cho Sinh viên mới trong bảng tổng hợp users
+      await User.create(
+        {
+          id: makeId("usr"),
+          username: studentCode,
+          password: hashedPassword,
+          role: "student",
+          lecturerId: null,
+          studentId: id,
+          displayName: null,
+          avatar: null,
+          isActive: true,
         },
         { transaction: t }
       );
@@ -151,8 +170,67 @@ router.post(
       }
     });
 
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "CREATE_STUDENT",
+      targetType: "student",
+      targetId: id,
+      detail: `Thêm sinh viên ${fullName} (${studentCode}) & tự động cấp tài khoản "${studentCode}"`,
+    });
+
     const created = await fetchJoinedStudentById(id);
     res.status(201).json(created);
+  })
+);
+
+// POST /api/students/:id/reset-password — Chức năng Reset mật khẩu Sinh viên (phân quyền riêng: student.reset_password)
+router.post(
+  "/students/:id/reset-password",
+  authenticate,
+  requirePermission("student.reset_password"),
+  asyncHandler(async (req, res) => {
+    const student = await Student.findByPk(req.params.id);
+    if (!student) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ sinh viên." });
+    }
+
+    const newPassword = req.body?.newPassword || "123";
+    if (newPassword.length < 3) {
+      return res.status(400).json({ success: false, message: "Mật khẩu mới phải có ít nhất 3 ký tự!" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    let account = await User.findOne({ where: { studentId: student.id } });
+
+    if (account) {
+      await account.update({ password: hashedPassword });
+    } else {
+      account = await User.create({
+        id: makeId("usr"),
+        username: student.studentCode,
+        password: hashedPassword,
+        role: "student",
+        lecturerId: null,
+        studentId: student.id,
+        displayName: null,
+        avatar: null,
+        isActive: true,
+      });
+    }
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "RESET_STUDENT_PASSWORD",
+      targetType: "student",
+      targetId: student.id,
+      detail: `Reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về "${newPassword}"`,
+    });
+
+    res.json({
+      success: true,
+      username: account.username,
+      message: `Đã reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về "${newPassword}".`,
+    });
   })
 );
 

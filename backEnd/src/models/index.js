@@ -25,6 +25,7 @@ import Event from "./Event.js";
 import EventRegistration from "./EventRegistration.js";
 import Notification from "./Notification.js";
 import AlumniSurvey from "./AlumniSurvey.js";
+import EmailDomain from "./EmailDomain.js";
 
 // ================= KHAI BÁO QUAN HỆ (ASSOCIATIONS & FOREIGN KEYS) =================
 
@@ -32,11 +33,11 @@ import AlumniSurvey from "./AlumniSurvey.js";
 Permission.hasMany(RolePermission, { foreignKey: "permissionKey", sourceKey: "key", onDelete: "CASCADE" });
 RolePermission.belongsTo(Permission, { foreignKey: "permissionKey", targetKey: "key", as: "permission" });
 
-// Users <-> Lecturer / Student / AuditLog / Notification
-Lecturer.hasMany(User, { foreignKey: "lecturerId", onDelete: "SET NULL" });
+// Users <-> Lecturer / Student (1-1 tổng hợp tài khoản GV & SV Khoa; xóa GV/SV tự xóa tài khoản)
+Lecturer.hasOne(User, { foreignKey: "lecturerId", as: "account", onDelete: "CASCADE" });
 User.belongsTo(Lecturer, { foreignKey: "lecturerId", as: "lecturer" });
 
-Student.hasMany(User, { foreignKey: "studentId", onDelete: "SET NULL" });
+Student.hasOne(User, { foreignKey: "studentId", as: "account", onDelete: "CASCADE" });
 User.belongsTo(Student, { foreignKey: "studentId", as: "student" });
 
 User.hasMany(AuditLog, { foreignKey: "actorUserId", onDelete: "SET NULL" });
@@ -211,4 +212,5 @@ export {
   EventRegistration,
   Notification,
   AlumniSurvey,
+  EmailDomain,
 };

@@ -21,6 +21,7 @@ import {
   addOrUpdateGrade,
   deleteGrade,
   updateGraduationStandard,
+  resetStudentPassword,
   hasPermission,
 } from "../services/api";
 
@@ -29,6 +30,12 @@ const STANDARD_CATEGORY_ICON = {
   it: "laptop",
   defense: "shield-checkmark",
   pe: "fitness",
+};
+
+const formatDateVN = (iso) => {
+  if (!iso) return "Chưa cập nhật";
+  const parts = String(iso).slice(0, 10).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
 };
 
 export default function StudentDetailScreen({ route, navigation }) {
@@ -56,6 +63,8 @@ export default function StudentDetailScreen({ route, navigation }) {
 
   const canEditGrades = hasPermission(user?.role, "grade.edit");
   const canEditStudent = hasPermission(user?.role, "student.edit");
+  const canResetStudentPassword =
+    user?.role !== "student" && hasPermission(user?.role, "student.reset_password");
 
   const loadStudent = async () => {
     if (!studentId) return;
@@ -178,6 +187,27 @@ export default function StudentDetailScreen({ route, navigation }) {
 
   const handleEditStudent = () => {
     navigation.navigate("StudentForm", { mode: "edit", student });
+  };
+
+  const handleResetStudentPassword = () => {
+    Alert.alert(
+      "Reset mật khẩu sinh viên",
+      `Đặt lại mật khẩu tài khoản "@${student.accountUsername || student.studentCode}" của ${student.fullName} về mặc định "123"?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Reset mật khẩu",
+          onPress: async () => {
+            const res = await resetStudentPassword(student.id, "123");
+            if (!res.success) {
+              Alert.alert("Không thể reset", res.message);
+              return;
+            }
+            Alert.alert("Thành công", res.message || `Mật khẩu của ${student.studentCode} đã đặt về "123".`);
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -421,7 +451,7 @@ export default function StudentDetailScreen({ route, navigation }) {
               <View style={{ marginBottom: 10 }}>
                 <Text style={{ fontSize: 11, color: "#64748b" }}>Ngày sinh</Text>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#1e293b", marginTop: 2 }}>
-                  {student.dob || "Chưa cập nhật"}
+                  {formatDateVN(student.dob)}
                 </Text>
               </View>
 
@@ -488,6 +518,35 @@ export default function StudentDetailScreen({ route, navigation }) {
                     : "Bảo lưu / Nghỉ học tạm thời"}
                 </Text>
               </View>
+
+              {canResetStudentPassword && (
+                <View style={{ marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#f1f5f9" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                    <Text style={{ fontSize: 11, color: "#64748b" }}>
+                      Tài khoản đăng nhập: <Text style={{ fontWeight: "700", color: "#0f172a" }}>@{student.accountUsername || student.studentCode}</Text>
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={handleResetStudentPassword}
+                    style={{
+                      backgroundColor: "#fffbeb",
+                      borderWidth: 1,
+                      borderColor: "#fcd34d",
+                      paddingVertical: 11,
+                      borderRadius: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name="key-outline" size={16} color="#b45309" />
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: "#b45309", marginLeft: 6 }}>
+                      Reset mật khẩu sinh viên về mặc định (123)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
 
             {/* Mã Barcode Thẻ */}

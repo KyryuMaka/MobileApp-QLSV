@@ -198,7 +198,7 @@ export const formatJoinedStudent = async (student) => {
   const gpa10 = totalCredits > 0 ? Number((weightedSum / totalCredits).toFixed(2)) : 0;
   const gpa4 = totalCredits > 0 ? Number(((gpa10 / 10) * 4).toFixed(2)) : 0;
 
-  const [tuition, scholarships, drlPoints] = await Promise.all([
+  const [tuition, scholarships, drlPoints, account] = await Promise.all([
     currentSem
       ? Tuition.findOne({ where: { studentId: plain.id, semesterId: currentSem.id } })
       : null,
@@ -206,6 +206,7 @@ export const formatJoinedStudent = async (student) => {
       ? Scholarship.findAll({ where: { studentId: plain.id, semesterId: currentSem.id } })
       : [],
     calculateStudentDrl(plain.id),
+    User.findOne({ where: { studentId: plain.id }, attributes: ["id", "username", "isActive"] }),
   ]);
 
   const tuitionPlain = tuition ? tuition.toJSON() : null;
@@ -225,6 +226,9 @@ export const formatJoinedStudent = async (student) => {
     classId: plain.classId,
     status: plain.status,
     avatar: plain.avatar,
+    accountId: account?.id || null,
+    accountUsername: account?.username || plain.studentCode,
+    accountActive: account ? account.isActive : true,
     className: cls?.className || "Chưa xếp lớp",
     courseYear: cls?.courseYear || "K20",
     majorId: major?.id || null,

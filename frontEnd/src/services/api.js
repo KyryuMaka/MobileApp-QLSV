@@ -119,6 +119,15 @@ export const toggleRolePermission = async (role, permissionKey) => {
 
 export const fetchAuditLogs = async () => apiClient.get("/admin/audit-logs");
 
+// ================= 1C. CÀI ĐẶT IT: DANH MỤC DOMAIN EMAIL PHẦN MỀM =================
+export const fetchEmailDomains = async () => apiClient.get("/admin/domains");
+export const createEmailDomain = async (data) =>
+  safeRequest(() => apiClient.post("/admin/domains", data));
+export const setDefaultEmailDomain = async (id) =>
+  safeRequest(() => apiClient.patch(`/admin/domains/${id}/set-default`));
+export const deleteEmailDomain = async (id) =>
+  safeRequest(() => apiClient.delete(`/admin/domains/${id}`));
+
 // ================= 2. DANH MỤC NỀN (MASTER DATA: MAJORS, SEMESTERS, SUBJECTS, LECTURERS, CLASSES) =================
 export const fetchMajors = async () => apiClient.get("/majors");
 export const createMajor = async (data) => safeRequest(() => apiClient.post("/majors", data));
@@ -152,6 +161,10 @@ export const updateLecturer = async (id, data) =>
   safeRequest(() => apiClient.put(`/lecturers/${id}`, data));
 export const deleteLecturer = async (id) =>
   safeRequest(() => apiClient.delete(`/lecturers/${id}`));
+export const resetLecturerPassword = async (lecturerId, newPassword = "123") =>
+  safeRequest(() =>
+    apiClient.post(`/lecturers/${lecturerId}/reset-password`, { newPassword })
+  );
 
 export const fetchClasses = async () => apiClient.get("/classes");
 export const createClass = async (data) =>
@@ -176,6 +189,10 @@ export const createStudent = async (data) => apiClient.post("/students", data);
 export const updateStudent = async (id, data) => apiClient.put(`/students/${id}`, data);
 export const deleteStudent = async (id) =>
   safeRequest(() => apiClient.delete(`/students/${id}`));
+export const resetStudentPassword = async (studentId, newPassword = "123") =>
+  safeRequest(() =>
+    apiClient.post(`/students/${studentId}/reset-password`, { newPassword })
+  );
 
 // ================= 4. ĐIỂM HỌC PHẦN & CHUẨN ĐẦU RA =================
 export const addOrUpdateGrade = async ({ studentId, subjectId, semesterId, score }) =>

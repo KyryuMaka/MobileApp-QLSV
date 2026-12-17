@@ -7,9 +7,10 @@ import {
   Permission,
   RolePermission,
   AuditLog,
+  EmailDomain,
 } from "../models/index.js";
 import { authenticate } from "../middlewares/auth.js";
-import { requirePermission } from "../middlewares/rbac.js";
+import { requirePermission, hasRolePermission } from "../middlewares/rbac.js";
 import { asyncHandler } from "../middlewares/errorHandler.js";
 import { makeId, resolveUserDisplay, appendAuditLog } from "../utils/helpers.js";
 
@@ -238,25 +239,44 @@ router.patch(
   })
 );
 
-// POST /api/admin/users/:id/reset-password
+// POST /api/admin/users/:id/reset-password (tách bạch quyền reset MK Sinh viên vs Giảng viên)
 router.post(
   "/users/:id/reset-password",
   authenticate,
-  requirePermission("system.manage_roles"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
     const { newPassword = "123" } = req.body || {};
     const target = await User.findByPk(id);
     if (!target) return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
 
+    const requiredKey =
+      target.studentId || target.role === "student"
+        ? "student.reset_password"
+        : target.lecturerId || target.role === "lecturer"
+        ? "lecturer.reset_password"
+        : "system.manage_roles";
+
+    const allowed = await hasRolePermission(req.user.role, requiredKey);
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        message: `Vai trò "${req.user.role}" không có quyền reset mật khẩu nhóm này (${requiredKey}).`,
+      });
+    }
+
     const hashed = await bcrypt.hash(newPassword, 10);
     await target.update({ password: hashed });
     await appendAuditLog({
       actorUserId: req.user.id,
-      action: "RESET_PASSWORD",
+      action:
+        requiredKey === "student.reset_password"
+          ? "RESET_STUDENT_PASSWORD"
+          : requiredKey === "lecturer.reset_password"
+          ? "RESET_LECTURER_PASSWORD"
+          : "RESET_PASSWORD",
       targetType: "user",
       targetId: id,
-      detail: `Đặt lại mật khẩu mặc định cho tài khoản "${target.username}"`,
+      detail: `Đặt lại mật khẩu mặc định cho tài khoản "${target.username}" (${target.role})`,
     });
     res.json({ success: true });
   })
@@ -320,6 +340,115 @@ router.get(
       })
     );
     res.json(list);
+  })
+);
+
+// ================= IT SETTINGS: DANH MỤC DOMAIN EMAIL PHẦN MỀM =================
+// GET /api/admin/domains (mọi user đã đăng nhập có thể đọc để form tạo SV tự lấy domain mặc định)
+router.get(
+  "/domains",
+  authenticate,
+  asyncHandler(async (_req, res) => {
+    const domains = await EmailDomain.findAll({
+      order: [
+        ["isDefault", "DESC"],
+        ["domain", "ASC"],
+      ],
+    });
+    res.json(domains);
+  })
+);
+
+// POST /api/admin/domains
+router.post(
+  "/domains",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const raw = (req.body?.domain || "").trim().toLowerCase().replace(/^@?(st\.)?/i, "");
+    const label = (req.body?.label || "").trim();
+    const isDefault = Boolean(req.body?.isDefault);
+
+    if (!raw || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(raw)) {
+      return res.status(400).json({
+        success: false,
+        message: "Tên miền không hợp lệ! Ví dụ hợp lệ: university.edu.vn",
+      });
+    }
+
+    if (isDefault) {
+      await EmailDomain.update({ isDefault: false }, { where: {} });
+    }
+
+    const created = await EmailDomain.create({
+      id: makeId("dom"),
+      domain: raw,
+      label: label || `Tên miền ${raw}`,
+      isDefault,
+    });
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "CREATE_EMAIL_DOMAIN",
+      targetType: "email_domain",
+      targetId: created.id,
+      detail: `Thêm tên miền email phần mềm "${created.domain}"`,
+    });
+
+    res.status(201).json({ success: true, domain: created });
+  })
+);
+
+// PATCH /api/admin/domains/:id/set-default
+router.patch(
+  "/domains/:id/set-default",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const target = await EmailDomain.findByPk(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy tên miền." });
+    }
+    await EmailDomain.update({ isDefault: false }, { where: {} });
+    await target.update({ isDefault: true });
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "SET_DEFAULT_DOMAIN",
+      targetType: "email_domain",
+      targetId: target.id,
+      detail: `Đặt tên miền mặc định phần mềm thành "@st.${target.domain}"`,
+    });
+
+    res.json({ success: true, domain: target });
+  })
+);
+
+// DELETE /api/admin/domains/:id
+router.delete(
+  "/domains/:id",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const target = await EmailDomain.findByPk(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy tên miền." });
+    }
+    if (target.isDefault) {
+      return res.status(400).json({
+        success: false,
+        message: "Không thể xóa tên miền đang được đặt làm mặc định! Hãy chọn tên miền khác trước.",
+      });
+    }
+    await target.destroy();
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "DELETE_EMAIL_DOMAIN",
+      targetType: "email_domain",
+      targetId: target.id,
+      detail: `Xóa tên miền email "${target.domain}"`,
+    });
+    res.json({ success: true });
   })
 );
 

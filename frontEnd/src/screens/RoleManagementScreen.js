@@ -25,6 +25,10 @@ import {
   fetchRolePermissions,
   toggleRolePermission,
   fetchAuditLogs,
+  fetchEmailDomains,
+  createEmailDomain,
+  setDefaultEmailDomain,
+  deleteEmailDomain,
 } from "../services/api";
 
 const ROLE_OPTIONS = [
@@ -53,6 +57,9 @@ export default function RoleManagementScreen({ navigation }) {
   const [permDefs, setPermDefs] = useState([]);
   const [permMatrix, setPermMatrix] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [domains, setDomains] = useState([]);
+  const [newDomain, setNewDomain] = useState("");
+  const [newDomainLabel, setNewDomainLabel] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Modal Tạo tài khoản mới
@@ -70,15 +77,17 @@ export default function RoleManagementScreen({ navigation }) {
 
   const loadAll = async () => {
     try {
-      const [uList, rbac, logs] = await Promise.all([
+      const [uList, rbac, logs, domList] = await Promise.all([
         fetchUsers(),
         fetchRolePermissions(),
         fetchAuditLogs(),
+        fetchEmailDomains(),
       ]);
       setUsers(uList);
       setPermDefs(rbac.definitions);
       setPermMatrix(rbac.matrix);
       setAuditLogs(logs);
+      setDomains(domList);
     } finally {
       setLoading(false);
     }
@@ -144,7 +153,11 @@ export default function RoleManagementScreen({ navigation }) {
         {
           text: "Đặt lại",
           onPress: async () => {
-            await resetUserPassword(targetUser.id, "123", user?.id);
+            const res = await resetUserPassword(targetUser.id, "123", user?.id);
+            if (!res.success) {
+              Alert.alert("Bị chặn", res.message);
+              return;
+            }
             Alert.alert("Thành công", `Mật khẩu của ${targetUser.username} đã đặt về "123".`);
             loadAll();
           },
@@ -182,6 +195,51 @@ export default function RoleManagementScreen({ navigation }) {
       return;
     }
     loadAll();
+  };
+
+  const handleAddDomain = async () => {
+    if (!newDomain.trim()) {
+      Alert.alert("Thiếu thông tin", "Vui lòng nhập tên miền (VD: hutech.edu.vn).");
+      return;
+    }
+    const res = await createEmailDomain({
+      domain: newDomain.trim(),
+      label: newDomainLabel.trim(),
+    });
+    if (!res.success) {
+      Alert.alert("Không thể thêm domain", res.message);
+      return;
+    }
+    setNewDomain("");
+    setNewDomainLabel("");
+    loadAll();
+  };
+
+  const handleSetDefaultDomain = async (dom) => {
+    const res = await setDefaultEmailDomain(dom.id);
+    if (!res.success) {
+      Alert.alert("Lỗi", res.message);
+      return;
+    }
+    loadAll();
+  };
+
+  const handleDeleteDomain = (dom) => {
+    Alert.alert("Xóa tên miền", `Xóa domain "${dom.domain}" khỏi danh sách?`, [
+      { text: "Hủy", style: "cancel" },
+      {
+        text: "Xóa",
+        style: "destructive",
+        onPress: async () => {
+          const res = await deleteEmailDomain(dom.id);
+          if (!res.success) {
+            Alert.alert("Không thể xóa", res.message);
+            return;
+          }
+          loadAll();
+        },
+      },
+    ]);
   };
 
   const openCreateAccountModal = async () => {
@@ -244,12 +302,13 @@ export default function RoleManagementScreen({ navigation }) {
           </View>
         </View>
 
-        {/* 3 Tab nội bộ */}
+        {/* 4 Tab nội bộ */}
         <View className="flex-row bg-slate-800 p-1 rounded-xl mt-3">
           {[
             { key: "users", label: "Tài khoản", icon: "people-outline" },
-            { key: "permissions", label: "Ma trận quyền", icon: "options-outline" },
-            { key: "audit", label: "Nhật ký IT", icon: "time-outline" },
+            { key: "permissions", label: "Quyền", icon: "options-outline" },
+            { key: "settings", label: "Cài đặt IT", icon: "settings-outline" },
+            { key: "audit", label: "Nhật ký", icon: "time-outline" },
           ].map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -268,14 +327,14 @@ export default function RoleManagementScreen({ navigation }) {
               >
                 <Ionicons
                   name={tab.icon}
-                  size={14}
+                  size={13}
                   color={active ? "#ffffff" : "#94a3b8"}
                 />
                 <Text
                   style={{
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: "700",
-                    marginLeft: 4,
+                    marginLeft: 3,
                     color: active ? "#ffffff" : "#94a3b8",
                   }}
                 >
@@ -460,15 +519,20 @@ export default function RoleManagementScreen({ navigation }) {
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    onPress={() => handleResetPassword(u)}
-                    className="flex-1 py-2 rounded-xl flex-row items-center justify-center bg-slate-100"
-                  >
-                    <Ionicons name="key-outline" size={14} color="#475569" />
-                    <Text className="text-xs font-bold text-slate-700 ml-1">
-                      Reset MK
-                    </Text>
-                  </TouchableOpacity>
+                  {((u.role === "student" && hasPermission(user?.role, "student.reset_password")) ||
+                    (u.role === "lecturer" && hasPermission(user?.role, "lecturer.reset_password")) ||
+                    ((u.role === "admin" || u.role === "super_admin") &&
+                      hasPermission(user?.role, "system.manage_roles"))) && (
+                    <TouchableOpacity
+                      onPress={() => handleResetPassword(u)}
+                      className="flex-1 py-2 rounded-xl flex-row items-center justify-center bg-slate-100"
+                    >
+                      <Ionicons name="key-outline" size={14} color="#475569" />
+                      <Text className="text-xs font-bold text-slate-700 ml-1">
+                        Reset MK
+                      </Text>
+                    </TouchableOpacity>
+                  )}
 
                   {!isSelf && (
                     <TouchableOpacity
@@ -600,7 +664,147 @@ export default function RoleManagementScreen({ navigation }) {
           </View>
         )}
 
-        {/* TAB 3: NHẬT KÝ HỆ THỐNG (AUDIT LOGS) */}
+        {/* TAB 3: CÀI ĐẶT IT (DANH SÁCH DOMAIN EMAIL PHẦN MỀM) */}
+        {activeTab === "settings" && (
+          <View>
+            <View className="bg-purple-50 border border-purple-200 rounded-2xl p-4 mb-3">
+              <Text className="text-xs font-extrabold text-purple-800 uppercase">
+                Cấu hình Domain Email Sinh Viên
+              </Text>
+              <Text className="text-xs text-purple-700 mt-1">
+                Công thức tự sinh email khi tạo sinh viên:{" "}
+                <Text className="font-bold">Tên + MSSV + @st.&lt;domain&gt;</Text>
+              </Text>
+              <Text className="text-xs text-purple-900 font-bold mt-1.5">
+                Ví dụ đang áp dụng: ansv007@st.
+                {domains.find((d) => d.isDefault)?.domain || "university.edu.vn"}
+              </Text>
+            </View>
+
+            {/* Form thêm domain mới */}
+            <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-3">
+              <Text className="text-xs font-extrabold text-slate-500 uppercase mb-2">
+                Thêm tên miền vào Domain List
+              </Text>
+              <TextInput
+                value={newDomain}
+                onChangeText={setNewDomain}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="VD: university.edu.vn hoặc fit.edu.vn"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  marginBottom: 8,
+                }}
+              />
+              <TextInput
+                value={newDomainLabel}
+                onChangeText={setNewDomainLabel}
+                placeholder="Mô tả tên miền (tùy chọn)"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  marginBottom: 10,
+                }}
+              />
+              <TouchableOpacity
+                onPress={handleAddDomain}
+                style={{
+                  backgroundColor: "#7c3aed",
+                  paddingVertical: 11,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  flexDirection: "row",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="add-circle-outline" size={16} color="#ffffff" />
+                <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 12, marginLeft: 6 }}>
+                  Thêm vào danh sách Domain
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Danh sách Domain */}
+            <Text className="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2 ml-1">
+              Danh sách Domain ({domains.length})
+            </Text>
+            {domains.map((dom) => (
+              <View
+                key={dom.id}
+                style={{
+                  backgroundColor: "#ffffff",
+                  padding: 14,
+                  borderRadius: 16,
+                  marginBottom: 10,
+                  borderWidth: 1,
+                  borderColor: dom.isDefault ? "#9333ea" : "#f1f5f9",
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: "#0f172a" }}>
+                      @st.{dom.domain}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
+                      {dom.label || dom.domain}
+                    </Text>
+                  </View>
+
+                  {dom.isDefault ? (
+                    <View style={{ backgroundColor: "#f3e8ff", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9999 }}>
+                      <Text style={{ fontSize: 10, fontWeight: "800", color: "#7e22ce" }}>
+                        ĐANG ÁP DỤNG
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                      <TouchableOpacity
+                        onPress={() => handleSetDefaultDomain(dom)}
+                        style={{
+                          backgroundColor: "#eff6ff",
+                          borderWidth: 1,
+                          borderColor: "#bfdbfe",
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 10,
+                          marginRight: 6,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: "#2563eb" }}>
+                          Chọn mặc định
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDeleteDomain(dom)}
+                        style={{
+                          backgroundColor: "#fff1f2",
+                          borderWidth: 1,
+                          borderColor: "#fecdd3",
+                          padding: 6,
+                          borderRadius: 10,
+                        }}
+                      >
+                        <Ionicons name="trash-outline" size={14} color="#e11d48" />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* TAB 4: NHẬT KÝ HỆ THỐNG (AUDIT LOGS) */}
         {activeTab === "audit" &&
           auditLogs.map((log) => (
             <View
