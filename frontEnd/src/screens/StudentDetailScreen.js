@@ -10,6 +10,8 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
@@ -670,8 +672,11 @@ export default function StudentDetailScreen({ route, navigation }) {
         animationType="slide"
         onRequestClose={() => setGradeModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "80%" }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+        >
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "82%" }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 12 }}>
               Nhập / Cập nhật điểm học phần
             </Text>
@@ -708,7 +713,7 @@ export default function StudentDetailScreen({ route, navigation }) {
             <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
               Chọn môn học
             </Text>
-            <ScrollView style={{ maxHeight: 170, marginBottom: 12 }}>
+            <ScrollView style={{ maxHeight: 170, marginBottom: 12 }} keyboardShouldPersistTaps="handled">
               {subjects.map((sub) => {
                 const active = selectedSubjectId === sub.id;
                 return (
@@ -774,7 +779,7 @@ export default function StudentDetailScreen({ route, navigation }) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Modal Cập nhật Chuẩn Đầu Ra */}
@@ -784,7 +789,10 @@ export default function StudentDetailScreen({ route, navigation }) {
         animationType="fade"
         onRequestClose={() => setEditingStandard(null)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 }}
+        >
           <View style={{ backgroundColor: "#ffffff", borderRadius: 24, padding: 20 }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 4 }}>
               Cập Nhật Chuẩn Đầu Ra
@@ -853,7 +861,7 @@ export default function StudentDetailScreen({ route, navigation }) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

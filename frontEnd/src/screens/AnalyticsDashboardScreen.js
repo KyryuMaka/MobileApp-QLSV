@@ -8,6 +8,8 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import MetricCard from "../components/MetricCard";
@@ -352,6 +354,10 @@ export default function AnalyticsDashboardScreen({ navigation }) {
         animationType="fade"
         onRequestClose={() => setRangeModalVisible(false)}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1 }}
+        >
         <TouchableOpacity
           activeOpacity={1}
           onPress={() => setRangeModalVisible(false)}
@@ -471,6 +477,7 @@ export default function AnalyticsDashboardScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );

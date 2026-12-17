@@ -9,6 +9,8 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
@@ -277,7 +279,11 @@ export default function AttendanceScreen({ navigation }) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: "#f8fafc" }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       {/* Chọn buổi học & ngày điểm danh */}
       <View
         style={{
@@ -382,6 +388,7 @@ export default function AttendanceScreen({ navigation }) {
       <FlatList
         data={roster}
         keyExtractor={(item) => item.studentId}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 14, paddingBottom: 100 }}
         renderItem={({ item }) => (
           <View
@@ -490,6 +497,6 @@ export default function AttendanceScreen({ navigation }) {
           )}
         </TouchableOpacity>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

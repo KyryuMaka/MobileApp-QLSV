@@ -11,6 +11,8 @@ import {
   Alert,
   ScrollView,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
@@ -379,9 +381,12 @@ export default function LecturerListScreen({ navigation }) {
         animationType="slide"
         onRequestClose={() => setModalVisible(false)}
       >
-        <View className="flex-1 bg-black/45 justify-end">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          className="flex-1 bg-black/45 justify-end"
+        >
           <View className="bg-white rounded-t-3xl p-5 max-h-[85%]">
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <Text className="text-base font-extrabold text-slate-800 mb-3">
                 {editingLecturer ? "Chỉnh sửa hồ sơ Giảng viên" : "Thêm Giảng viên Khoa"}
               </Text>
@@ -495,7 +500,7 @@ export default function LecturerListScreen({ navigation }) {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

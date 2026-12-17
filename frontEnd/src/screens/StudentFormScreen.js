@@ -8,6 +8,8 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -267,7 +269,11 @@ export default function StudentFormScreen({ route, navigation }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: "#f8fafc" }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
         <View className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
           {/* 1. Mã sinh viên */}
@@ -595,8 +601,11 @@ export default function StudentFormScreen({ route, navigation }) {
         animationType="slide"
         onRequestClose={() => setClassModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "80%" }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+        >
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "82%" }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 10 }}>
               Chọn Lớp Sinh Hoạt
             </Text>
@@ -627,7 +636,7 @@ export default function StudentFormScreen({ route, navigation }) {
               )}
             </View>
 
-            <ScrollView style={{ maxHeight: 340 }}>
+            <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
               {filteredClasses.length === 0 ? (
                 <Text style={{ fontSize: 13, color: "#94a3b8", textAlign: "center", paddingVertical: 24 }}>
                   Không tìm thấy lớp phù hợp.
@@ -676,7 +685,7 @@ export default function StudentFormScreen({ route, navigation }) {
               <Text style={{ fontWeight: "700", color: "#475569" }}>Đóng</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Modal Select Mã Quốc Gia SĐT */}
@@ -686,8 +695,11 @@ export default function StudentFormScreen({ route, navigation }) {
         animationType="slide"
         onRequestClose={() => setCountryModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "75%" }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+        >
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "78%" }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 10 }}>
               Chọn Mã Quốc Gia
             </Text>
@@ -713,7 +725,7 @@ export default function StudentFormScreen({ route, navigation }) {
               />
             </View>
 
-            <ScrollView style={{ maxHeight: 320 }}>
+            <ScrollView style={{ maxHeight: 320 }} keyboardShouldPersistTaps="handled">
               {filteredCountries.map((c) => {
                 const active = countryCode === c.code;
                 return (
@@ -757,8 +769,8 @@ export default function StudentFormScreen({ route, navigation }) {
               <Text style={{ fontWeight: "700", color: "#475569" }}>Đóng</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

@@ -9,6 +9,8 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
@@ -285,7 +287,11 @@ export default function RoleManagementScreen({ navigation }) {
   }
 
   return (
-    <View className="flex-1 bg-slate-50">
+    <KeyboardAvoidingView
+      className="flex-1 bg-slate-50"
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       {/* Header banner IT */}
       <View className="bg-slate-900 px-4 py-4">
         <View className="flex-row items-center">
@@ -346,7 +352,7 @@ export default function RoleManagementScreen({ navigation }) {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {/* TAB 1: QUẢN LÝ TÀI KHOẢN & ĐỔI VAI TRÒ */}
         {activeTab === "users" && (
           <View>
@@ -834,7 +840,10 @@ export default function RoleManagementScreen({ navigation }) {
         animationType="slide"
         onRequestClose={() => setCreateModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}
+        >
           <View
             style={{
               backgroundColor: "#ffffff",
@@ -844,7 +853,7 @@ export default function RoleManagementScreen({ navigation }) {
               maxHeight: "88%",
             }}
           >
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 12 }}>
                 Cấp Tài Khoản Đăng Nhập Mới
               </Text>
@@ -1062,8 +1071,8 @@ export default function RoleManagementScreen({ navigation }) {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
