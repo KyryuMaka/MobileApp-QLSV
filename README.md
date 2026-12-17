@@ -1,72 +1,85 @@
-# MobileApp-QLSV — Ứng dụng Quản lý Sinh viên & Học vụ Khoa CNTT
+# MobileApp-QLSV — Hệ thống Quản lý Sinh viên & Học vụ Khoa CNTT
 
-Ứng dụng di động đa nền tảng (Android / iOS / Web) phục vụ quản lý sinh viên, học vụ, giảng viên và điều phối nghiệp vụ cấp Khoa, xây dựng bằng **Expo / React Native** với kiến trúc phân quyền động (**RBAC**) và **26 bảng dữ liệu chuẩn quan hệ** sẵn sàng chuyển đổi lên SQL & Backend.
+Ứng dụng di động đa nền tảng (**iOS / Android / Web**) phục vụ quản lý sinh viên, giảng viên, học vụ và điều phối nghiệp vụ cấp Khoa, xây dựng Full-Stack với **Expo / React Native** (Frontend) và **Express + Sequelize + MySQL/XAMPP** (Backend), hỗ trợ **28 bảng chuẩn quan hệ**, **18 quyền RBAC động**, **Tiếng Việt UTF-8 / Telex chuẩn iOS & Android**, cùng các tính năng quản trị IT nâng cao.
 
 ---
 
 ## 1. Công nghệ sử dụng
 
 ### Frontend (`frontEnd/`)
-- **Framework:** Expo (`~58.1.0`), React Native (`0.88.1`), React (`19.3.0`)
-- **Điều hướng:** React Navigation v7 (`@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`)
-- **Giao diện:** NativeWind v4 (`tailwindcss` v3), `@expo/vector-icons` (`Ionicons`), `react-native-safe-area-context`, `react-native-reanimated`
-- **Tiện ích:** Sinh mã vạch **Code 39** thuần JS cho Thẻ Sinh Viên Điện Tử (`src/utils/code39.js`), `axios` (`src/api/client.js`)
+- **Framework:** Expo (`~58.1.0`), React Native (`0.88.1` — New Architecture / Fabric), React (`19.3.0`)
+- **Điều hướng:** React Navigation v7 (`native-stack`, `bottom-tabs`) kết hợp `useSafeAreaInsets()` tối ưu vùng an toàn cho Home Indicator (iPhone) và thanh điều hướng Android Edge-to-Edge.
+- **Giao diện:** NativeWind v4 (`tailwindcss` v3), `@expo/vector-icons` (`Ionicons`), `react-native-safe-area-context`, `react-native-reanimated`, `react-native-svg`.
+- **Tiện ích & Media:**
+  - `expo-image-picker`: Chọn ảnh từ thư viện / chụp camera kèm cắt ảnh trực tiếp (Upload Logo IT & Upload ảnh đại diện / thẻ sinh viên).
+  - `AppTextInput`: Component nhập liệu tùy chỉnh hỗ trợ gõ **Tiếng Việt Telex / VNI** mượt mà trên iOS Fabric & Android.
+  - `BarcodeView`: Vẽ mã vạch **Code 39 vector SVG** tự động co giãn theo chiều ngang khung thẻ (`src/utils/code39.js`).
+  - `axios` (`src/api/client.js`): Gọi REST API thật tới Express Backend, hỗ trợ đổi IP LAN ngay trên màn Đăng nhập (`Đổi IP`) và tự nối đường dẫn ảnh `/uploads/...`.
 
 ### Backend (`backEnd/`)
 - **Framework:** Node.js (ESM) + Express (`^4.21.2`)
-- **ORM & Database:** Sequelize (`^6.37.5`) + `mysql2` kết nối **MySQL (XAMPP)** (`utf8mb4_unicode_ci`), kèm file DDL `backEnd/sql/schema.sql` và script `npm run seed` nạp toàn bộ **26 bảng** từ dữ liệu mẫu.
-- **Bảo mật & Middleware:** JWT (`jsonwebtoken`), mã hóa mật khẩu `bcryptjs`, kiểm tra quyền RBAC động (`requirePermission`) trực tiếp từ bảng `role_permissions`, `helmet`, `cors`, `morgan`.
+- **ORM & Database:** Sequelize (`^6.37.5`) + `mysql2` kết nối **MySQL (XAMPP)** với `utf8mb4_unicode_ci` (`SET NAMES utf8mb4` trên mọi kết nối) và middleware chuẩn hóa chuỗi đầu vào **Unicode NFC** (đồng bộ tìm kiếm/lưu Tiếng Việt giữa iOS & MySQL).
+- **Bảo mật & Upload:** JWT (`jsonwebtoken`), mã hóa mật khẩu `bcryptjs`, phân quyền RBAC động (`requirePermission`) trực tiếp từ MySQL, lưu file ảnh upload tĩnh tại `backEnd/uploads/` (`/uploads`), `helmet`, `cors`, `morgan`.
+- **SQL & Seed:** File DDL `backEnd/sql/schema.sql` (28 bảng) và script `npm run seed` nạp đồng bộ dữ liệu mẫu trực tiếp từ `frontEnd/src/data/tables/`.
 
 ---
 
-## 2. Phân quyền & Tài khoản dùng thử (4 Vai trò)
+## 2. Phân quyền RBAC (4 Vai trò • 18 Quyền động)
 
-Hệ thống áp dụng phân quyền theo vai trò (**RBAC**) gồm **15 quyền độc lập** có thể bật/tắt trực tiếp bởi **Super Admin (IT)** và tự động ghi nhật ký truy vết (`audit_logs`):
+Bảng `users` tổng hợp toàn bộ tài khoản đăng nhập của **Phòng IT**, **Giảng viên** và **Sinh viên** (ràng buộc 1-1 `UNIQUE` + `ON DELETE CASCADE` với `lecturers` và `students`). Toàn bộ **18 quyền** có thể bật/tắt trực tiếp bởi **Super Admin (IT)** và tự động ghi truy vết vào `audit_logs`:
 
-| Vai trò (`role`) | Tên đăng nhập | Mật khẩu | Phạm vi chính |
+### Tài khoản dùng thử (sau khi chạy `npm run seed`)
+| Vai trò (`role`) | Tên đăng nhập | Mật khẩu mặc định | Phạm vi chính |
 |---|---|---|---|
-| **Super Admin (IT)** (`super_admin`) | `superadmin` | `123` | Toàn quyền nghiệp vụ như Admin + Quản trị tài khoản (tạo mới, tìm kiếm/lọc, đổi vai trò, khóa/mở khóa, reset mật khẩu, xóa), bật/tắt Ma trận quyền RBAC, xem Nhật ký IT (`audit_logs`). |
-| **Ban Chủ Nhiệm / Admin** (`admin`) | `admin` | `123` | Toàn quyền nghiệp vụ Khoa: CRUD Danh mục (Học kỳ/Ngành/Môn), Lớp & CVHT, Sinh viên, Giảng viên, TKB, Lịch thi, Điểm danh, Điểm/Chuẩn đầu ra, KLTN/OJT/NCKH, Đơn từ, Cảnh báo, Học phí/Học bổng, Sự kiện, Báo cáo phân tích. |
-| **Giảng viên / CVHT** (`lecturer`) | `gv_ha` | `123` | Xem sinh viên lớp cố vấn / toàn Khoa, lịch giảng dạy, điểm danh buổi học (kèm ghi chú), nhập/xóa điểm & cập nhật chuẩn đầu ra, duyệt đơn, quản lý KLTN / OJT / NCKH, gửi cảnh báo/thông báo. |
-| **Sinh viên** (`student`) | `SV001`, `SV002` | `123` | Trang chủ học vụ (GPA, ĐRL, học phí), Thẻ SV điện tử mã vạch, Thời khóa biểu tuần/tháng/năm, Lịch thi, Chuyên cần, Bảng điểm & Chuẩn đầu ra, Gửi/Hủy đơn từ, Đăng ký & điểm danh sự kiện, Tra cứu Học phí/Học bổng, KLTN, OJT, NCKH, Cảnh báo học vụ, Hộp thư thông báo. |
+| **Super Admin (IT)** (`super_admin`) | `superadmin` | `123` | Toàn quyền nghiệp vụ + Quản trị tài khoản, bật/tắt 18 quyền RBAC, Cài đặt IT (**Domain List**, **Upload & Chỉnh sửa Logo / Tên Trường-Khoa**), xem Nhật ký hệ thống (`audit_logs`). |
+| **Ban Chủ Nhiệm / Admin** (`admin`) | `admin` | `123` | Toàn quyền nghiệp vụ Khoa: CRUD Danh mục, Lớp & CVHT, Sinh viên, Giảng viên, TKB, Lịch thi, Điểm danh, Điểm/Chuẩn đầu ra, KLTN/OJT/NCKH, Đơn từ, Cảnh báo, Học phí/Học bổng, Sự kiện, Báo cáo, Reset MK sinh viên, Upload ảnh SV. |
+| **Giảng viên / CVHT** (`lecturer`) | `gv_ha`, `gv_anh`, `gv_nam` | `123` | Xem sinh viên lớp cố vấn / toàn Khoa, lịch giảng dạy, điểm danh buổi học, nhập/xóa điểm & chuẩn đầu ra, duyệt đơn, quản lý KLTN / OJT / NCKH, gửi cảnh báo & thông báo. |
+| **Sinh viên** (`student`) | `SV001` – `SV006` | **Chính MSSV** (VD: `SV001`) | Trang chủ học vụ, Thẻ SV điện tử (dọc & xoay ngang quét mã), **tự upload ảnh sinh viên**, TKB tuần/tháng/năm, Lịch thi, Chuyên cần, Bảng điểm & Chuẩn đầu ra, Đơn từ, Sự kiện, Học phí/Học bổng, KLTN/OJT/NCKH, Cảnh báo, Hộp thư thông báo. |
+
+> **Quy tắc mật khẩu & Email sinh viên:**
+> - Khi **tạo mới** sinh viên hoặc **reset mật khẩu sinh viên**, mật khẩu mặc định tự động là **MSSV (`studentCode`)** của sinh viên đó.
+> - Quyền reset mật khẩu được tách bạch thành 2 quyền riêng: `student.reset_password` và `lecturer.reset_password`.
+> - Quyền upload ảnh sinh viên được quản trị riêng qua quyền `student.upload_avatar`.
+> - **Email sinh viên** sinh tự động theo công thức `Tên + MSSV + @st.<domain>` và bị **khóa cố định** ở phía sinh viên (sinh viên chỉ được cập nhật số điện thoại, không thể tự đổi email trường cấp).
 
 ---
 
-## 3. Tính năng chính (24 màn hình — Full CRUD)
+## 3. Tính năng nổi bật (24 màn hình • Full CRUD)
 
-- **Quản lý Danh mục Đào tạo, Lớp, Sinh viên & Giảng viên:**
-  - **Danh mục Đào tạo (`MasterDataScreen`):** Full CRUD **Học kỳ** (kèm đặt học kỳ hiện tại), **Chuyên ngành** và **Môn học**.
-  - **Lớp Sinh Hoạt & CVHT (`ClassManagementScreen`):** Tìm kiếm, Tạo / Sửa / Xóa lớp và Phân công / Đổi Cố vấn học tập.
-  - **Sinh viên (`StudentListScreen`, `StudentDetailScreen`, `StudentFormScreen`):** Tìm kiếm, lọc trạng thái/lớp/CVHT, hồ sơ đầy đủ (giới tính, ngày sinh, địa chỉ, liên hệ, mã vạch), Nhập/Sửa/Xóa điểm học phần, Cập nhật trạng thái & chi tiết chứng chỉ **Chuẩn Đầu Ra**.
-  - **Giảng viên Khoa (`LecturerListScreen`):** Tìm kiếm, lọc học vị/CVHT, thống kê khối lượng giảng dạy & hướng dẫn, gọi/email, tách bạch quyền `lecturer.view` với `create`/`edit`/`delete`.
-- **Học vụ cốt lõi:**
-  - **Thời khóa biểu (`ScheduleScreen`):** Xem theo **Tuần** / **Tháng**, chọn nhanh **Tháng / Năm**, lọc theo Lớp (Admin), **Xếp / Sửa / Xóa buổi học** theo học kỳ.
-  - **Điểm danh & Chuyên cần (`AttendanceScreen`):** Chấm `Có mặt / Trễ / Vắng` kèm ghi chú từng SV, chọn nhanh ngày & nút *Tất cả Có mặt*; sinh viên theo dõi tỉ lệ chuyên cần & cảnh báo vắng > 20%.
-  - **Lịch thi Học kỳ (`ExamScheduleScreen`):** Tìm kiếm, lọc học kỳ / lớp / giữa kỳ-cuối kỳ, **Tạo / Sửa / Xóa lịch thi**.
-  - **Thẻ Sinh Viên Điện Tử (`StudentIdCardScreen`):** Fit cố định trên màn hình, sinh mã vạch Code 39 từ MSSV.
-- **Nghiệp vụ Khoa & Tương tác (Full CRUD + Tìm kiếm + Chế độ xem Sinh viên):**
-  - **Báo cáo & Phân tích (`AnalyticsDashboardScreen`):** Mặc định 1 tháng tính đến hôm nay, chọn khoảng ngày linh động (GPA, ĐRL, học phí, chuyên cần, OJT, cảnh báo, khảo sát cựu SV từ bảng `alumniSurveys`).
-  - **Hộp thư Thông báo (`NotificationsScreen`):** Gửi thông báo toàn Khoa/cá nhân, xóa thông báo; tự động đẩy thông báo kèm đúng tên người gửi khi duyệt đơn, cảnh báo, nhắc nợ, thu học phí, cấp học bổng hoặc tạo sự kiện.
-  - **Khóa luận (KLTN)**, **Thực tập (OJT)**, **NCKH**: Tìm kiếm, lọc trạng thái/GVHD, Thêm / Sửa / Xóa, Chấm điểm / Nghiệm thu giải thưởng; Sinh viên xem trực tiếp đề tài của mình.
-  - **Đơn từ học vụ (`RequestsScreen`):** Lọc trạng thái, tìm kiếm, SV tạo đơn & hủy đơn chờ duyệt, Khoa/GV/IT duyệt hoặc từ chối.
-  - **Cảnh báo học vụ (`WarningScreen`):** Lọc học kỳ & mức cảnh báo, rà soát tự động GPA < 2.0, Thêm / Sửa / Gỡ cảnh báo & gửi thông báo.
-  - **Học phí & Học bổng (`FinanceScreen`):** Lọc học kỳ & tìm kiếm, tạo khoản thu học phí, nhắc nợ, thu học phí **từng phần hoặc đóng đủ**, cấp & thu hồi học bổng.
-  - **Sự kiện & Điểm rèn luyện (`EventsScreen`):** Tìm kiếm, Tạo / Sửa / Xóa sự kiện, SV đăng ký & tự điểm danh, Khoa/GV điểm danh danh sách đăng ký và **điểm danh trực tiếp (Walk-in)**.
-- **Tài khoản & UX:**
-  - **Quản trị IT & Phân quyền (`RoleManagementScreen`):** Tìm kiếm/lọc tài khoản, Tạo / Đổi vai trò / Khóa / Reset MK / Xóa tài khoản, Ma trận RBAC động (cập nhật tức thì lên `FacultyHubScreen`), Nhật ký IT (`audit_logs`).
-  - **Thông Tin (`ProfileScreen`):** Xem hồ sơ chi tiết, danh sách quyền đang được cấp, **Đổi mật khẩu**, **Cập nhật Email & SĐT**, và **Đăng xuất**.
-  - **Sticky Collapsible Header** mượt mà tại Trang Chủ Sinh viên, Nghiệp Vụ Khoa và Thông Tin.
+- **Quản trị IT & Cấu hình Hệ thống (`RoleManagementScreen` — 4 tab):**
+  - **Tài khoản:** Tạo mới (tự lấy MSSV làm mật khẩu cho SV), tìm kiếm/lọc vai trò, đổi vai trò, khóa/mở khóa, reset mật khẩu tách nhóm SV/GV, xóa tài khoản.
+  - **Quyền (RBAC):** Ma trận 18 quyền bật/tắt tức thì cho từng vai trò (`admin`, `lecturer`, `student`).
+  - **Cài đặt IT:**
+    - **Upload & Chỉnh sửa Logo / Nhận diện phần mềm:** Tải ảnh từ thư viện / chụp camera (cắt 1:1), chỉnh kiểu khung (*Bo góc / Tròn / Vuông*), chế độ hiển thị (*Vừa khung / Phủ kín*), màu nền, sửa *Tên Trường / Tên Khoa / Khẩu hiệu* bằng Tiếng Việt hoặc dán URL, khôi phục mặc định — tự động đồng bộ lên màn Đăng nhập & Thẻ Sinh Viên.
+    - **Quản lý Danh sách Domain Email (`Domain List`):** Thêm, **Sửa** (tên miền, mô tả Tiếng Việt, đặt mặc định), Chọn mặc định và Xóa domain.
+  - **Nhật ký (`Audit Logs`):** Truy vết thao tác phân quyền, reset mật khẩu, đổi domain, upload logo/ảnh.
+- **Quản lý Danh mục, Lớp, Sinh viên & Giảng viên:**
+  - **Danh mục Đào tạo (`MasterDataScreen`):** Full CRUD Học kỳ (kèm đặt học kỳ hiện tại), Chuyên ngành, Môn học.
+  - **Lớp Sinh Hoạt & CVHT (`ClassManagementScreen`):** Tìm kiếm, CRUD lớp, gán/đổi Cố vấn học tập.
+  - **Sinh viên (`StudentListScreen`, `StudentDetailScreen`, `StudentFormScreen`):**
+    - Form thêm/sửa thông minh: gõ Tiếng Việt có dấu, **Upload ảnh 3:4**, chọn Lớp dạng **Select kèm tìm kiếm**, Ngày sinh tự thêm `/` định dạng `DD/MM/YYYY`, Email tự sinh theo `@st.<activeDomain>`, SĐT chọn mã quốc gia (mặc định `🇻🇳 +84`) cố định 10 chữ số tách `4-3-3` (`0123 456 789`).
+    - Nhập/Sửa/Xóa điểm học phần, cập nhật Chuẩn đầu ra, Reset mật khẩu sinh viên về MSSV.
+  - **Giảng viên Khoa (`LecturerListScreen`):** Tìm kiếm, lọc học vị/CVHT, thống kê khối lượng, CRUD + Reset mật khẩu giảng viên (phân quyền riêng).
+- **Học vụ & Thẻ Sinh Viên:**
+  - **Thẻ Sinh Viên Điện Tử (`StudentIdCardScreen`):** Fit cố định không cuộn, hiển thị Logo & tên trường/khoa từ Cài đặt IT, hỗ trợ sinh viên **tự upload/đổi ảnh thẻ**, **Barcode Code 39 vector SVG tự co giãn theo chiều ngang**, kèm chế độ **Xoay ngang quét mã** (chuẩn thẻ từ CR80 xoay 90° dọc thân máy + nút *Đổi chiều*).
+  - **Thời khóa biểu (`ScheduleScreen`):** Xem theo Tuần / Tháng, chọn Tháng/Năm, xếp/sửa/xóa buổi học.
+  - **Điểm danh (`AttendanceScreen`):** Chấm `Có mặt / Trễ / Vắng` kèm ghi chú, cảnh báo vắng > 20%.
+  - **Lịch thi (`ExamScheduleScreen`):** Tìm kiếm, lọc học kỳ / lớp / giữa kỳ-cuối kỳ, Full CRUD.
+- **Nghiệp vụ Khoa & Cổng Sinh Viên:**
+  - **Báo cáo & Phân tích (`AnalyticsDashboardScreen`):** Mặc định 1 tháng tính đến hôm nay, tùy chọn khoảng ngày linh động.
+  - **Hộp thư Thông báo (`NotificationsScreen`)**, **Khóa luận (KLTN)**, **Thực tập (OJT)**, **NCKH**, **Đơn từ học vụ**, **Cảnh báo học vụ** (rà soát tự động GPA < 2.0), **Học phí & Học bổng** (thu từng phần / đóng đủ), **Sự kiện & Điểm rèn luyện** (đăng ký, tự điểm danh, Walk-in).
+  - **Thông Tin (`ProfileScreen`):** Sticky Collapsible Header, xem quyền hạn, Đổi mật khẩu, sinh viên tự **upload ảnh đại diện**, cập nhật SĐT (Email trường cấp được khóa cố định) và Đăng xuất.
 
 ---
 
-## 4. Kiến trúc dữ liệu (26 bảng chuẩn quan hệ)
+## 4. Kiến trúc dữ liệu (28 bảng MySQL chuẩn quan hệ)
 
-Toàn bộ dữ liệu tĩnh được tổ chức theo nguyên tắc **1 file = 1 table** tại `frontEnd/src/data/tables/` với khóa chính (`id` / `key`) và khóa ngoại (`FK`) đầy đủ, kết nối qua tầng service `frontEnd/src/services/api.js`:
+Dữ liệu mẫu chuẩn hóa theo nguyên tắc **1 file = 1 table** tại `frontEnd/src/data/tables/`, ánh xạ 1-1 sang **28 Sequelize Models** tại `backEnd/src/models/` và `backEnd/sql/schema.sql`:
 
-- **Hệ thống & Phân quyền (4 bảng):** `users`, `permissions`, `rolePermissions`, `auditLogs`
+- **Hệ thống, Phân quyền & Cài đặt IT (6 bảng):** `users`, `permissions`, `role_permissions`, `audit_logs`, `email_domains`, `system_settings`
 - **Danh mục nền (5 bảng):** `majors`, `semesters`, `lecturers`, `classes`, `subjects`
-- **Hồ sơ & Học tập (6 bảng):** `students`, `grades`, `timetables`, `attendances`, `exams`, `graduationStandards`
-- **Nghiệp vụ Khoa & Tương tác (11 bảng):** `academicWarnings`, `studentRequests`, `theses`, `internships`, `scientificResearch`, `tuitions`, `scholarships`, `events`, `eventRegistrations`, `notifications`, `alumniSurveys`
+- **Hồ sơ & Học tập (6 bảng):** `students`, `grades`, `timetables`, `attendances`, `exams`, `graduation_standards`
+- **Nghiệp vụ Khoa & Tương tác (11 bảng):** `academic_warnings`, `student_requests`, `theses`, `internships`, `scientific_research`, `tuitions`, `scholarships`, `events`, `event_registrations`, `notifications`, `alumni_surveys`
 
 ---
 
@@ -74,37 +87,37 @@ Toàn bộ dữ liệu tĩnh được tổ chức theo nguyên tắc **1 file = 
 
 ```text
 MobileApp-QLSV/
-├── backEnd/                    # Backend REST API (Express + Sequelize + MySQL/XAMPP)
-│   ├── .env.example            # Cấu hình DB XAMPP & JWT_SECRET
+├── README.md
+├── backEnd/                          # Express + Sequelize + MySQL (XAMPP)
+│   ├── .env.example                  # Mẫu cấu hình MySQL XAMPP & JWT_SECRET
 │   ├── package.json
 │   ├── index.js
+│   ├── uploads/                      # Thư mục lưu file ảnh Logo & Avatar sinh viên tải lên
 │   ├── sql/
-│   │   └── schema.sql          # DDL tạo 26 bảng MySQL (import được qua phpMyAdmin)
+│   │   └── schema.sql                # DDL tạo 28 bảng MySQL (utf8mb4_unicode_ci)
 │   └── src/
-│       ├── app.js              # Khởi tạo Express app & mount routes
-│       ├── server.js           # Kết nối MySQL & khởi chạy HTTP server
-│       ├── config/database.js  # Kết nối Sequelize + tự tạo database qlsv_db
-│       ├── models/             # 26 Sequelize Models + index.js (PK/FK/Associations)
-│       ├── middlewares/        # auth.js (JWT), rbac.js (RBAC động), errorHandler.js
-│       ├── routes/             # auth, admin, master, academic, faculty (Full CRUD + Analytics)
-│       ├── seeders/            # syncDb.js & seed.js (nạp dữ liệu mẫu 26 bảng + bcrypt)
-│       └── utils/helpers.js    # JOIN helpers, tính GPA/ĐRL, AuditLog, Notifications
-└── frontEnd/                   # Ứng dụng Expo / React Native
-    ├── App.js                  # Entry component (SafeAreaProvider + AuthProvider + AppNavigator)
+│       ├── app.js                    # Express app, UTF-8/NFC middleware, static /uploads, /api/branding
+│       ├── server.js                 # Kết nối MySQL, sync bảng & quyền mới, khởi chạy server
+│       ├── config/database.js        # Sequelize + utf8mb4 + SET NAMES afterConnect
+│       ├── models/                   # 28 Sequelize Models + index.js (Associations & FK)
+│       ├── middlewares/              # auth.js (JWT), rbac.js (RBAC động), errorHandler.js
+│       ├── routes/                   # auth, admin, master, academic, faculty
+│       ├── seeders/                  # syncDb.js & seed.js (seed 28 bảng + bcrypt)
+│       └── utils/                    # helpers.js (JOIN/GPA/Audit) & branding.js (Upload Logo/Avatar)
+└── frontEnd/                         # Expo / React Native App
+    ├── App.js                        # SafeAreaProvider + BrandingProvider + AuthProvider + AppNavigator
+    ├── app.json                      # Cấu hình Expo & quyền expo-image-picker
+    ├── .env                          # EXPO_PUBLIC_API_URL (IP LAN Backend khi test điện thoại thật)
     ├── package.json
     └── src/
-        ├── api/
-        │   └── client.js       # Cấu hình Axios kết nối Backend REST API
-        ├── components/         # BarcodeView, MetricCard, StudentCard
-        ├── context/            # AuthContext
-        ├── data/
-        │   └── tables/         # 26 file bảng dữ liệu chuẩn quan hệ + index.js
-        ├── navigation/         # AppNavigator (phân luồng theo role)
-        ├── screens/            # 24 màn hình giao diện
-        ├── services/
-        │   └── api.js          # Tầng truy vấn JOIN & CRUD (dễ chuyển sang REST API)
-        └── utils/
-            └── code39.js       # Bộ mã hóa mã vạch Code 39
+        ├── api/client.js             # Axios client UTF-8, đổi IP động, resolveAssetUrl
+        ├── components/               # AppLogo, AppTextInput, BarcodeView, MetricCard, StudentCard
+        ├── context/                  # AuthContext, BrandingContext
+        ├── data/tables/              # 28 bảng dữ liệu chuẩn quan hệ + index.js
+        ├── navigation/AppNavigator.js# Điều hướng phân luồng + TabBar tự tính Safe Area
+        ├── screens/                  # 24 màn hình đầy đủ nghiệp vụ
+        ├── services/api.js           # 114 hàm gọi REST API & cache RBAC đồng bộ
+        └── utils/                    # code39.js (Code 39) & studentPhotoPicker.js (Chọn/Chụp ảnh)
 ```
 
 ---
@@ -112,48 +125,41 @@ MobileApp-QLSV/
 ## 6. Hướng dẫn cài đặt & chạy dự án
 
 ### Yêu cầu môi trường
-- Node.js (khuyến nghị LTS 18+)
-- npm
-- Ứng dụng **Expo Go** trên điện thoại hoặc Android Emulator / iOS Simulator
+- **Node.js** (khuyến nghị LTS 18+) và **npm**
+- **XAMPP** (đã bấm **Start MySQL** ở cổng `3306`)
+- Ứng dụng **Expo Go** trên iPhone / Android (cùng mạng Wi-Fi với máy tính) hoặc Emulator / Simulator
 
-### Các bước chạy Frontend
+### Bước 1: Chạy Backend (`backEnd/`)
+1. Mở XAMPP Control Panel → bấm **Start** cho **MySQL**.
+2. Cài đặt gói, tạo file `.env` và nạp dữ liệu mẫu **28 bảng**:
+   ```bash
+   cd backEnd
+   npm install
+   copy .env.example .env
+   npm run seed
+   npm run dev
+   ```
+   - Backend chạy tại `http://localhost:3000/api` (kiểm tra nhanh: `http://localhost:3000/api/health`).
+   - Có thể kiểm tra dữ liệu trực quan tại phpMyAdmin (`http://localhost/phpmyadmin`, database `qlsv_db`).
 
-```bash
-# 1. Di chuyển vào thư mục frontEnd
-cd frontEnd
+### Bước 2: Cấu hình IP LAN & chạy Frontend (`frontEnd/`)
+1. Tìm địa chỉ **IPv4 Wi-Fi** của máy tính (Windows: chạy `ipconfig` trong PowerShell/CMD, VD: `10.33.2.194` hoặc `192.168.1.x`).
+2. Tạo hoặc cập nhật file `frontEnd/.env`:
+   ```env
+   EXPO_PUBLIC_API_URL=http://<IP_MAY_TINH>:3000/api
+   ```
+   *(Ngoài ra, khi đổi mạng Wi-Fi bạn có thể chạm trực tiếp vào nút **Đổi IP** ngay dưới màn hình Đăng nhập trên điện thoại mà không cần sửa code.)*
+3. Khởi chạy Expo:
+   ```bash
+   cd frontEnd
+   npm install
+   npx expo start
+   ```
+4. Quét mã QR bằng **Expo Go** (Android) hoặc ứng dụng **Camera** (iPhone), hoặc bấm `a` / `i` / `w` để mở trên Android / iOS / Web.
 
-# 2. Cài đặt dependencies
-npm install
-
-# 3. Khởi động Expo dev server
-npm start
-```
-
-Hoặc chạy trực tiếp theo nền tảng:
-
-```bash
-npm run android   # Chạy trên máy ảo / thiết bị Android
-npm run ios       # Chạy trên iOS Simulator (macOS)
-npm run web       # Chạy trên trình duyệt Web
-```
-
-### Các bước chạy Backend (Express + MySQL XAMPP)
-
-1. Mở **XAMPP Control Panel** và bấm **Start** cho dịch vụ **MySQL** (mặc định cổng `3306`, user `root`, mật khẩu rỗng).
-2. Cài thư viện, nạp 26 bảng + dữ liệu mẫu và chạy server:
-
-```bash
-cd backEnd
-npm install
-npm run seed    # Tự tạo DB qlsv_db, tạo 26 bảng & nạp dữ liệu mẫu (mật khẩu mặc định: 123)
-npm run dev     # Khởi chạy Express tại http://localhost:3000/api
-```
-
-> Kiểm tra nhanh tại trình duyệt: `http://localhost:3000/api/health` (hoặc import file `backEnd/sql/schema.sql` trên phpMyAdmin để xem sơ đồ ERD 26 bảng).
-
----
-
-## 7. Kết nối Frontend ↔ Backend (Đã hoàn tất)
-
-- [frontEnd/src/api/client.js](frontEnd/src/api/client.js) tự động nhận diện địa chỉ máy chủ Express (`localhost:3000` trên Web/iOS, `10.0.2.2:3000` trên Android Emulator, và **tự lấy IP LAN từ Metro** khi mở trên **Expo Go điện thoại thật**). Nếu muốn chỉ định IP thủ công, tạo file `frontEnd/.env` với `EXPO_PUBLIC_API_URL=http://<IP_LAN>:3000/api`.
-- [frontEnd/src/services/api.js](frontEnd/src/services/api.js) đã nối toàn bộ **102 hàm nghiệp vụ** sang Express + Sequelize + MySQL (XAMPP), kèm JWT Bearer Token và đồng bộ Ma trận quyền RBAC động.
+### Lưu ý khi kết nối điện thoại thật trên Windows
+- Máy tính và điện thoại phải kết nối **cùng một mạng Wi-Fi**.
+- Nếu điện thoại báo không kết nối được cổng `3000`, hãy mở inbound port `3000` (TCP) trong **Windows Defender Firewall** hoặc chạy PowerShell (Run as Administrator):
+  ```powershell
+  New-NetFirewallRule -DisplayName "MobileApp-QLSV Backend 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+  ```
