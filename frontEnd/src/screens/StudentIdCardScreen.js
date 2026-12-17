@@ -2,11 +2,14 @@ import React, { useState, useEffect } from "react";
 import { View, Text, Image, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useBranding } from "../context/BrandingContext";
 import { fetchStudentById } from "../services/api";
 import BarcodeView from "../components/BarcodeView";
+import AppLogo from "../components/AppLogo";
 
 export default function StudentIdCardScreen() {
   const { user } = useAuth();
+  const { branding } = useBranding();
   const [currentStudent, setCurrentStudent] = useState(null);
 
   useEffect(() => {
@@ -37,16 +40,19 @@ export default function StudentIdCardScreen() {
       <View className="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-xl border border-slate-200">
         {/* Header Thẻ */}
         <View className="bg-blue-700 px-5 py-4 flex-row items-center justify-between">
-          <View className="flex-row items-center">
-            <View className="w-10 h-10 bg-white/20 rounded-xl items-center justify-center mr-3">
-              <Ionicons name="school" size={24} color="#ffffff" />
-            </View>
-            <View>
-              <Text className="text-white font-extrabold text-sm uppercase tracking-wide">
-                Trường Đại Học
+          <View className="flex-row items-center flex-1 pr-2">
+            <AppLogo
+              branding={branding}
+              size={42}
+              fallbackBg="rgba(255,255,255,0.2)"
+              style={{ marginRight: 12 }}
+            />
+            <View className="flex-1">
+              <Text className="text-white font-extrabold text-sm uppercase tracking-wide" numberOfLines={1}>
+                {branding?.schoolName || "Trường Đại Học"}
               </Text>
-              <Text className="text-blue-100 text-[11px] font-medium">
-                KHOA CÔNG NGHỆ THÔNG TIN
+              <Text className="text-blue-100 text-[11px] font-medium" numberOfLines={1}>
+                {branding?.facultyName || "KHOA CÔNG NGHỆ THÔNG TIN"}
               </Text>
             </View>
           </View>

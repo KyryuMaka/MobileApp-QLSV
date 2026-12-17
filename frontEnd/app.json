@@ -21,7 +21,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ứng dụng cần quyền truy cập Thư viện ảnh để tải lên hình ảnh logo.",
+          "cameraPermission": "Ứng dụng cần quyền sử dụng Camera để chụp hình ảnh logo."
+        }
+      ]
     ]
   }
 }

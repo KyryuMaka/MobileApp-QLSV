@@ -35,6 +35,15 @@ let authToken = null;
 export const getApiBaseUrl = () => currentBaseUrl;
 export const API_BASE_URL = currentBaseUrl;
 
+// Biến đường dẫn tĩnh tương đối (/uploads/...) thành URL đầy đủ theo IP Backend hiện tại
+export const resolveAssetUrl = (pathOrUrl) => {
+  const raw = (pathOrUrl || "").trim();
+  if (!raw) return "";
+  if (/^(https?:|data:|file:)/i.test(raw)) return raw;
+  const origin = currentBaseUrl.replace(/\/api\/?$/, "");
+  return `${origin}${raw.startsWith("/") ? raw : `/${raw}`}`;
+};
+
 export const normalizeApiUrl = (input) => {
   const raw = (input || "").trim();
   if (!raw) return currentBaseUrl;

@@ -122,7 +122,7 @@ export const toggleRolePermission = async (role, permissionKey) => {
 
 export const fetchAuditLogs = async () => apiClient.get("/admin/audit-logs");
 
-// ================= 1C. CÀI ĐẶT IT: DANH MỤC DOMAIN EMAIL PHẦN MỀM =================
+// ================= 1C. CÀI ĐẶT IT: DANH MỤC DOMAIN & LOGO THƯƠNG HIỆU =================
 export const fetchEmailDomains = async () => apiClient.get("/admin/domains");
 export const createEmailDomain = async (data) =>
   safeRequest(() => apiClient.post("/admin/domains", data));
@@ -132,6 +132,16 @@ export const setDefaultEmailDomain = async (id) =>
   safeRequest(() => apiClient.patch(`/admin/domains/${id}/set-default`));
 export const deleteEmailDomain = async (id) =>
   safeRequest(() => apiClient.delete(`/admin/domains/${id}`));
+
+export const fetchAppBranding = async () => apiClient.get("/branding");
+export const uploadAppLogo = async ({ imageBase64, mimeType }) =>
+  safeRequest(() =>
+    apiClient.post("/admin/branding/logo", { imageBase64, mimeType })
+  );
+export const updateAppBranding = async (data) =>
+  safeRequest(() => apiClient.put("/admin/branding", data));
+export const resetAppLogo = async () =>
+  safeRequest(() => apiClient.delete("/admin/branding/logo"));
 
 // ================= 2. DANH MỤC NỀN (MASTER DATA: MAJORS, SEMESTERS, SUBJECTS, LECTURERS, CLASSES) =================
 export const fetchMajors = async () => apiClient.get("/majors");

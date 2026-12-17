@@ -14,6 +14,12 @@ import { authenticate } from "../middlewares/auth.js";
 import { requirePermission, hasRolePermission } from "../middlewares/rbac.js";
 import { asyncHandler } from "../middlewares/errorHandler.js";
 import { makeId, resolveUserDisplay, appendAuditLog } from "../utils/helpers.js";
+import {
+  getBrandingSettings,
+  saveBrandingSettings,
+  saveLogoFromBase64,
+  removeUploadedLogoFile,
+} from "../utils/branding.js";
 
 const router = Router();
 
@@ -542,6 +548,102 @@ router.delete(
       detail: `Xóa tên miền email "${target.domain}"`,
     });
     res.json({ success: true });
+  })
+);
+
+// ================= IT SETTINGS: UPLOAD & CHỈNH SỬA LOGO / THƯƠNG HIỆU =================
+// GET /api/admin/branding
+router.get(
+  "/branding",
+  authenticate,
+  asyncHandler(async (_req, res) => {
+    const branding = await getBrandingSettings();
+    res.json(branding);
+  })
+);
+
+// POST /api/admin/branding/logo (Upload ảnh logo từ máy dưới dạng Base64)
+router.post(
+  "/branding/logo",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const { imageBase64, mimeType } = req.body || {};
+    try {
+      const branding = await saveLogoFromBase64(imageBase64, mimeType);
+      await appendAuditLog({
+        actorUserId: req.user.id,
+        action: "UPLOAD_APP_LOGO",
+        targetType: "system_setting",
+        targetId: "app_logo_url",
+        detail: `Tải lên ảnh logo phần mềm mới (${branding.logoUrl})`,
+      });
+      res.status(201).json({ success: true, branding });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  })
+);
+
+// PUT /api/admin/branding (Chỉnh sửa URL logo, kiểu hiển thị, màu nền, tên trường/khoa)
+router.put(
+  "/branding",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const prev = await getBrandingSettings();
+
+    // Nếu người dùng đổi sang URL ngoài hoặc xóa trống logoUrl, dọn file local cũ
+    if (
+      body.logoUrl !== undefined &&
+      body.logoUrl !== prev.logoUrl &&
+      prev.logoUrl?.startsWith("/uploads/")
+    ) {
+      removeUploadedLogoFile(prev.logoUrl);
+    }
+
+    const branding = await saveBrandingSettings({
+      logoUrl: body.logoUrl,
+      schoolName: body.schoolName,
+      facultyName: body.facultyName,
+      subtitle: body.subtitle,
+      logoShape: body.logoShape,
+      logoFit: body.logoFit,
+      logoBg: body.logoBg,
+    });
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "UPDATE_APP_BRANDING",
+      targetType: "system_setting",
+      targetId: "branding",
+      detail: `Cập nhật cấu hình logo & nhận diện: ${branding.facultyName} (${branding.logoShape}/${branding.logoFit})`,
+    });
+
+    res.json({ success: true, branding });
+  })
+);
+
+// DELETE /api/admin/branding/logo (Khôi phục logo mặc định)
+router.delete(
+  "/branding/logo",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const prev = await getBrandingSettings();
+    if (prev.logoUrl?.startsWith("/uploads/")) {
+      removeUploadedLogoFile(prev.logoUrl);
+    }
+    const branding = await saveBrandingSettings({ logoUrl: "" });
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "RESET_APP_LOGO",
+      targetType: "system_setting",
+      targetId: "app_logo_url",
+      detail: "Khôi phục logo phần mềm về biểu tượng mặc định",
+    });
+    res.json({ success: true, branding });
   })
 );
 

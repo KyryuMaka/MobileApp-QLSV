@@ -373,4 +373,11 @@ CREATE TABLE IF NOT EXISTS `email_domains` (
   UNIQUE KEY `uq_email_domains_domain` (`domain`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `system_settings` (
+  `key` VARCHAR(80) NOT NULL,
+  `value` TEXT NOT NULL,
+  `description` VARCHAR(255) NULL DEFAULT '',
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

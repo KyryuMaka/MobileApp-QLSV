@@ -9,6 +9,7 @@ import masterRoutes from "./routes/master.routes.js";
 import academicRoutes from "./routes/academic.routes.js";
 import facultyRoutes from "./routes/faculty.routes.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
+import { UPLOADS_DIR, getBrandingSettings } from "./utils/branding.js";
 
 const app = express();
 
@@ -26,9 +27,14 @@ const normalizeUnicodeNFC = (val) => {
   return val;
 };
 
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "10mb" }));
+app.use("/uploads", express.static(UPLOADS_DIR));
 app.use((req, res, next) => {
   if (req.body && typeof req.body === "object") {
     req.body = normalizeUnicodeNFC(req.body);
@@ -62,6 +68,12 @@ app.get("/api/health", async (_req, res) => {
       error: err.message,
     });
   }
+});
+
+// Public Branding (màn Đăng nhập đọc logo & tên trường/khoa trước khi đăng nhập)
+app.get("/api/branding", async (_req, res) => {
+  const branding = await getBrandingSettings();
+  res.json(branding);
 });
 
 // Mount toàn bộ REST API Routes

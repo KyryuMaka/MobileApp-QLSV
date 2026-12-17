@@ -26,6 +26,7 @@ import EventRegistration from "./EventRegistration.js";
 import Notification from "./Notification.js";
 import AlumniSurvey from "./AlumniSurvey.js";
 import EmailDomain from "./EmailDomain.js";
+import SystemSetting from "./SystemSetting.js";
 
 // ================= KHAI BÁO QUAN HỆ (ASSOCIATIONS & FOREIGN KEYS) =================
 
@@ -213,4 +214,5 @@ export {
   Notification,
   AlumniSurvey,
   EmailDomain,
+  SystemSetting,
 };

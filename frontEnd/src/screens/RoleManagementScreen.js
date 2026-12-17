@@ -12,8 +12,11 @@ import {
   Platform,
 } from "react-native";
 import TextInput from "../components/AppTextInput";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useBranding } from "../context/BrandingContext";
+import AppLogo from "../components/AppLogo";
 import {
   hasPermission,
   fetchUsers,
@@ -32,6 +35,9 @@ import {
   updateEmailDomain,
   setDefaultEmailDomain,
   deleteEmailDomain,
+  uploadAppLogo,
+  updateAppBranding,
+  resetAppLogo,
 } from "../services/api";
 
 const ROLE_OPTIONS = [
@@ -51,7 +57,8 @@ const getRoleMeta = (role) =>
 
 export default function RoleManagementScreen({ navigation }) {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("users"); // users | permissions | audit
+  const { branding, setBranding, refreshBranding } = useBranding();
+  const [activeTab, setActiveTab] = useState("users"); // users | permissions | settings | audit
   const [selectedRoleForMatrix, setSelectedRoleForMatrix] = useState("admin");
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -69,6 +76,16 @@ export default function RoleManagementScreen({ navigation }) {
   const [editDomainLabel, setEditDomainLabel] = useState("");
   const [editDomainIsDefault, setEditDomainIsDefault] = useState(false);
   const [savingDomain, setSavingDomain] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [editBrandingModalVisible, setEditBrandingModalVisible] = useState(false);
+  const [draftLogoUrl, setDraftLogoUrl] = useState("");
+  const [draftSchoolName, setDraftSchoolName] = useState("");
+  const [draftFacultyName, setDraftFacultyName] = useState("");
+  const [draftSubtitle, setDraftSubtitle] = useState("");
+  const [draftLogoShape, setDraftLogoShape] = useState("rounded");
+  const [draftLogoFit, setDraftLogoFit] = useState("contain");
+  const [draftLogoBg, setDraftLogoBg] = useState("#ffffff");
+  const [savingBranding, setSavingBranding] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Modal Tạo tài khoản mới
@@ -97,6 +114,7 @@ export default function RoleManagementScreen({ navigation }) {
       setPermMatrix(rbac.matrix);
       setAuditLogs(logs);
       setDomains(domList);
+      refreshBranding();
     } finally {
       setLoading(false);
     }
@@ -290,6 +308,148 @@ export default function RoleManagementScreen({ navigation }) {
         },
       },
     ]);
+  };
+
+  // ================= CÀI ĐẶT IT: UPLOAD & CHỈNH SỬA LOGO =================
+  const uploadSelectedAsset = async (asset) => {
+    if (!asset?.base64) {
+      Alert.alert("Lỗi ảnh", "Không đọc được dữ liệu ảnh đã chọn. Vui lòng thử ảnh khác.");
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const res = await uploadAppLogo({
+        imageBase64: asset.base64,
+        mimeType: asset.mimeType || "image/png",
+      });
+      if (!res.success) {
+        Alert.alert("Tải logo thất bại", res.message);
+        return;
+      }
+      if (res.branding) {
+        setBranding(res.branding);
+        setDraftLogoUrl(res.branding.logoUrl || "");
+      }
+      Alert.alert("Thành công", "Đã cập nhật hình ảnh logo phần mềm!");
+      loadAll();
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handlePickLogoFromLibrary = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          "Cần quyền Thư viện ảnh",
+          "Vui lòng cấp quyền truy cập Thư viện ảnh trong Cài đặt điện thoại để tải logo lên."
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.75,
+        base64: true,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        await uploadSelectedAsset(result.assets[0]);
+      }
+    } catch (err) {
+      Alert.alert("Lỗi chọn ảnh", err?.message || "Không thể mở thư viện ảnh.");
+    }
+  };
+
+  const handleTakeLogoPhoto = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          "Cần quyền Camera",
+          "Vui lòng cấp quyền sử dụng Camera trong Cài đặt điện thoại."
+        );
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.75,
+        base64: true,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        await uploadSelectedAsset(result.assets[0]);
+      }
+    } catch (err) {
+      Alert.alert("Lỗi Camera", err?.message || "Không thể mở máy ảnh.");
+    }
+  };
+
+  const openEditBrandingModal = () => {
+    setDraftLogoUrl(branding?.logoUrl || "");
+    setDraftSchoolName(branding?.schoolName || "Trường Đại Học");
+    setDraftFacultyName(branding?.facultyName || "KHOA CÔNG NGHỆ THÔNG TIN");
+    setDraftSubtitle(branding?.subtitle || "Hệ thống Quản lý & Học vụ Tích hợp");
+    setDraftLogoShape(branding?.logoShape || "rounded");
+    setDraftLogoFit(branding?.logoFit || "contain");
+    setDraftLogoBg(branding?.logoBg || "#ffffff");
+    setEditBrandingModalVisible(true);
+  };
+
+  const handleSaveBranding = async () => {
+    setSavingBranding(true);
+    try {
+      const res = await updateAppBranding({
+        logoUrl: draftLogoUrl.trim(),
+        schoolName: draftSchoolName.trim() || "Trường Đại Học",
+        facultyName: draftFacultyName.trim() || "KHOA CÔNG NGHỆ THÔNG TIN",
+        subtitle: draftSubtitle.trim() || "Hệ thống Quản lý & Học vụ Tích hợp",
+        logoShape: draftLogoShape,
+        logoFit: draftLogoFit,
+        logoBg: draftLogoBg,
+      });
+      if (!res.success) {
+        Alert.alert("Không thể lưu", res.message);
+        return;
+      }
+      if (res.branding) {
+        setBranding(res.branding);
+      }
+      setEditBrandingModalVisible(false);
+      Alert.alert("Thành công", "Đã cập nhật cấu hình Logo & Nhận diện phần mềm!");
+      loadAll();
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleResetLogo = () => {
+    Alert.alert(
+      "Khôi phục logo mặc định",
+      "Xóa ảnh logo đã tải lên và quay về biểu tượng mặc định?",
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Khôi phục",
+          style: "destructive",
+          onPress: async () => {
+            const res = await resetAppLogo();
+            if (!res.success) {
+              Alert.alert("Lỗi", res.message);
+              return;
+            }
+            if (res.branding) {
+              setBranding(res.branding);
+              setDraftLogoUrl("");
+            }
+            Alert.alert("Thành công", "Đã khôi phục logo mặc định.");
+            loadAll();
+          },
+        },
+      ]
+    );
   };
 
   const openCreateAccountModal = async () => {
@@ -723,9 +883,153 @@ export default function RoleManagementScreen({ navigation }) {
           </View>
         )}
 
-        {/* TAB 3: CÀI ĐẶT IT (DANH SÁCH DOMAIN EMAIL PHẦN MỀM) */}
+        {/* TAB 3: CÀI ĐẶT IT (LOGO THƯƠNG HIỆU & DANH SÁCH DOMAIN EMAIL PHẦN MỀM) */}
         {activeTab === "settings" && (
           <View>
+            {/* 1. CẤU HÌNH LOGO & NHẬN DIỆN PHẦN MỀM */}
+            <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-3">
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <Text className="text-xs font-extrabold text-slate-500 uppercase">
+                  Logo & Nhận Diện Phần Mềm
+                </Text>
+                {branding?.logoUrl ? (
+                  <View style={{ backgroundColor: "#ecfdf5", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9999 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: "#059669" }}>
+                      Đã tùy chỉnh
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={{ backgroundColor: "#f1f5f9", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9999 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: "#64748b" }}>
+                      Mặc định
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  backgroundColor: "#f8fafc",
+                  borderWidth: 1,
+                  borderColor: "#e2e8f0",
+                  borderRadius: 16,
+                  padding: 12,
+                  marginBottom: 12,
+                }}
+              >
+                <AppLogo branding={branding} size={68} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#64748b" }}>
+                    {branding?.schoolName || "Trường Đại Học"}
+                  </Text>
+                  <Text style={{ fontSize: 14, fontWeight: "800", color: "#0f172a", marginTop: 1 }}>
+                    {branding?.facultyName || "KHOA CÔNG NGHỆ THÔNG TIN"}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: "#64748b", marginTop: 2 }} numberOfLines={2}>
+                    {branding?.subtitle || "Hệ thống Quản lý & Học vụ Tích hợp"}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "row", marginBottom: 8 }}>
+                <TouchableOpacity
+                  disabled={uploadingLogo}
+                  onPress={handlePickLogoFromLibrary}
+                  style={{
+                    flex: 1,
+                    backgroundColor: uploadingLogo ? "#a78bfa" : "#7c3aed",
+                    paddingVertical: 10,
+                    paddingHorizontal: 10,
+                    borderRadius: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: 8,
+                  }}
+                >
+                  {uploadingLogo ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <>
+                      <Ionicons name="cloud-upload-outline" size={16} color="#ffffff" />
+                      <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 12, marginLeft: 5 }}>
+                        Tải ảnh logo
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={uploadingLogo}
+                  onPress={handleTakeLogoPhoto}
+                  style={{
+                    backgroundColor: "#eff6ff",
+                    borderWidth: 1,
+                    borderColor: "#bfdbfe",
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    borderRadius: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons name="camera-outline" size={16} color="#2563eb" />
+                  <Text style={{ color: "#2563eb", fontWeight: "700", fontSize: 12, marginLeft: 5 }}>
+                    Chụp ảnh
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ flexDirection: "row" }}>
+                <TouchableOpacity
+                  onPress={openEditBrandingModal}
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#fef3c7",
+                    borderWidth: 1,
+                    borderColor: "#fde68a",
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: branding?.logoUrl ? 8 : 0,
+                  }}
+                >
+                  <Ionicons name="create-outline" size={15} color="#b45309" />
+                  <Text style={{ color: "#b45309", fontWeight: "700", fontSize: 12, marginLeft: 5 }}>
+                    Chỉnh sửa Logo & Tên
+                  </Text>
+                </TouchableOpacity>
+
+                {Boolean(branding?.logoUrl) && (
+                  <TouchableOpacity
+                    onPress={handleResetLogo}
+                    style={{
+                      backgroundColor: "#fff1f2",
+                      borderWidth: 1,
+                      borderColor: "#fecdd3",
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      borderRadius: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name="refresh-outline" size={15} color="#e11d48" />
+                    <Text style={{ color: "#e11d48", fontWeight: "700", fontSize: 12, marginLeft: 4 }}>
+                      Mặc định
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            {/* 2. CẤU HÌNH DOMAIN EMAIL SINH VIÊN */}
             <View className="bg-purple-50 border border-purple-200 rounded-2xl p-4 mb-3">
               <Text className="text-xs font-extrabold text-purple-800 uppercase">
                 Cấu hình Domain Email Sinh Viên
@@ -1322,6 +1626,311 @@ export default function RoleManagementScreen({ navigation }) {
                 </Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* MODAL CHỈNH SỬA LOGO & THƯƠNG HIỆU PHẦN MỀM */}
+      <Modal
+        visible={editBrandingModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditBrandingModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(15,23,42,0.5)",
+            justifyContent: "flex-end",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "#ffffff",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+              maxHeight: "90%",
+            }}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 12,
+                }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a" }}>
+                  Chỉnh sửa Logo & Thương hiệu
+                </Text>
+                <TouchableOpacity onPress={() => setEditBrandingModalVisible(false)}>
+                  <Ionicons name="close" size={22} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Xem trước trực tiếp */}
+              <View
+                style={{
+                  alignItems: "center",
+                  backgroundColor: "#f8fafc",
+                  borderWidth: 1,
+                  borderColor: "#e2e8f0",
+                  borderRadius: 16,
+                  padding: 16,
+                  marginBottom: 12,
+                }}
+              >
+                <AppLogo
+                  branding={{
+                    logoUrl: draftLogoUrl,
+                    logoShape: draftLogoShape,
+                    logoFit: draftLogoFit,
+                    logoBg: draftLogoBg,
+                  }}
+                  size={80}
+                />
+                <Text style={{ fontSize: 11, fontWeight: "700", color: "#64748b", marginTop: 8 }}>
+                  {draftSchoolName || "Trường Đại Học"}
+                </Text>
+                <Text style={{ fontSize: 14, fontWeight: "900", color: "#0f172a", marginTop: 2, textAlign: "center" }}>
+                  {draftFacultyName || "KHOA CÔNG NGHỆ THÔNG TIN"}
+                </Text>
+                <Text style={{ fontSize: 11, color: "#64748b", marginTop: 2, textAlign: "center" }}>
+                  {draftSubtitle || "Hệ thống Quản lý & Học vụ Tích hợp"}
+                </Text>
+
+                <TouchableOpacity
+                  disabled={uploadingLogo}
+                  onPress={handlePickLogoFromLibrary}
+                  style={{
+                    marginTop: 10,
+                    backgroundColor: "#f3e8ff",
+                    borderWidth: 1,
+                    borderColor: "#d8b4fe",
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  <Ionicons name="image-outline" size={14} color="#7c3aed" />
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#7c3aed", marginLeft: 5 }}>
+                    {uploadingLogo ? "Đang tải ảnh..." : "Chọn / Cắt lại ảnh từ máy"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Kiểu khung bo góc */}
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Kiểu khung Logo
+              </Text>
+              <View style={{ flexDirection: "row", marginBottom: 12 }}>
+                {[
+                  { key: "rounded", label: "Bo góc" },
+                  { key: "circle", label: "Hình tròn" },
+                  { key: "square", label: "Hình vuông" },
+                ].map((opt) => {
+                  const active = draftLogoShape === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      onPress={() => setDraftLogoShape(opt.key)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        marginRight: opt.key !== "square" ? 6 : 0,
+                        alignItems: "center",
+                        borderWidth: 1,
+                        borderColor: active ? "#7c3aed" : "#e2e8f0",
+                        backgroundColor: active ? "#f3e8ff" : "#ffffff",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#6b21a8" : "#475569" }}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Chế độ co giãn ảnh */}
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Hiển thị ảnh trong khung
+              </Text>
+              <View style={{ flexDirection: "row", marginBottom: 12 }}>
+                {[
+                  { key: "contain", label: "Vừa khung (Không cắt)" },
+                  { key: "cover", label: "Phủ kín khung" },
+                ].map((opt) => {
+                  const active = draftLogoFit === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      onPress={() => setDraftLogoFit(opt.key)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        marginRight: opt.key === "contain" ? 6 : 0,
+                        alignItems: "center",
+                        borderWidth: 1,
+                        borderColor: active ? "#7c3aed" : "#e2e8f0",
+                        backgroundColor: active ? "#f3e8ff" : "#ffffff",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#6b21a8" : "#475569" }}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Màu nền khung */}
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Màu nền khung Logo
+              </Text>
+              <View style={{ flexDirection: "row", marginBottom: 12 }}>
+                {[
+                  { key: "#ffffff", label: "Trắng" },
+                  { key: "#2563eb", label: "Xanh" },
+                  { key: "#0f172a", label: "Tối" },
+                  { key: "transparent", label: "Trong suốt" },
+                ].map((opt, idx) => {
+                  const active = draftLogoBg === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      onPress={() => setDraftLogoBg(opt.key)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        marginRight: idx < 3 ? 6 : 0,
+                        alignItems: "center",
+                        borderWidth: 1,
+                        borderColor: active ? "#7c3aed" : "#e2e8f0",
+                        backgroundColor: active ? "#f3e8ff" : "#ffffff",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#6b21a8" : "#475569" }}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Tên Trường (Tiếng Việt)
+              </Text>
+              <TextInput
+                value={draftSchoolName}
+                onChangeText={setDraftSchoolName}
+                placeholder="VD: Trường Đại học Công Nghệ"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 10,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Tên Khoa / Tiêu đề chính (Tiếng Việt)
+              </Text>
+              <TextInput
+                value={draftFacultyName}
+                onChangeText={setDraftFacultyName}
+                placeholder="VD: KHOA CÔNG NGHỆ THÔNG TIN"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 10,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Mô tả phụ / Khẩu hiệu
+              </Text>
+              <TextInput
+                value={draftSubtitle}
+                onChangeText={setDraftSubtitle}
+                placeholder="VD: Hệ thống Quản lý & Học vụ Tích hợp"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 10,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Link ảnh Logo (URL ngoài hoặc tự động sau khi tải lên)
+              </Text>
+              <TextInput
+                value={draftLogoUrl}
+                onChangeText={setDraftLogoUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="Để trống để dùng logo mặc định hoặc dán https://..."
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  marginBottom: 16,
+                }}
+              />
+
+              <View style={{ flexDirection: "row" }}>
+                <TouchableOpacity
+                  onPress={() => setEditBrandingModalVisible(false)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    backgroundColor: "#f1f5f9",
+                    alignItems: "center",
+                    marginRight: 8,
+                  }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={savingBranding}
+                  onPress={handleSaveBranding}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    backgroundColor: savingBranding ? "#a78bfa" : "#7c3aed",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#ffffff" }}>
+                    {savingBranding ? "Đang lưu..." : "Lưu cấu hình"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>

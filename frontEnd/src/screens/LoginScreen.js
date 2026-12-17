@@ -13,10 +13,13 @@ import {
 import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useBranding } from "../context/BrandingContext";
+import AppLogo from "../components/AppLogo";
 import { getApiBaseUrl, setApiBaseUrl, checkBackendHealth } from "../api/client";
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const { branding, refreshBranding } = useBranding();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -37,6 +40,7 @@ export default function LoginScreen() {
     setTestingConn(false);
     if (health.success) {
       setIpModalVisible(false);
+      refreshBranding();
       Alert.alert("Kết nối thành công", `Đã kết nối tới Backend:\n${updated}`);
     } else {
       Alert.alert("Chưa kết nối được", health.message);
@@ -76,16 +80,14 @@ export default function LoginScreen() {
         className="p-6"
         keyboardShouldPersistTaps="handled"
       >
-        {/* Logo & Header */}
+        {/* Logo & Header (tự động đồng bộ từ Cài đặt IT) */}
         <View className="items-center mb-8">
-          <View className="w-20 h-20 bg-blue-600 rounded-3xl items-center justify-center shadow-lg shadow-blue-500/30 mb-4">
-            <Ionicons name="school" size={42} color="#ffffff" />
-          </View>
-          <Text className="text-2xl font-black text-slate-800 tracking-tight">
-            KHOA CÔNG NGHỆ THÔNG TIN
+          <AppLogo branding={branding} size={84} style={{ marginBottom: 16 }} />
+          <Text className="text-2xl font-black text-slate-800 tracking-tight text-center">
+            {branding?.facultyName || "KHOA CÔNG NGHỆ THÔNG TIN"}
           </Text>
-          <Text className="text-xs text-slate-400 mt-1 uppercase font-semibold tracking-wider">
-            Hệ thống Quản lý & Học vụ Tích hợp
+          <Text className="text-xs text-slate-400 mt-1 uppercase font-semibold tracking-wider text-center">
+            {branding?.subtitle || "Hệ thống Quản lý & Học vụ Tích hợp"}
           </Text>
         </View>
 
