@@ -143,7 +143,7 @@ MobileApp-QLSV/
    - Có thể kiểm tra dữ liệu trực quan tại phpMyAdmin (`http://localhost/phpmyadmin`, database `qlsv_db`).
 
 ### Bước 2: Cấu hình IP LAN & chạy Frontend (`frontEnd/`)
-1. Tìm địa chỉ **IPv4 Wi-Fi** của máy tính (Windows: chạy `ipconfig` trong PowerShell/CMD, VD: `10.33.2.194` hoặc `192.168.1.x`).
+1. Tìm địa chỉ **IPv4 Wi-Fi** của máy tính (Windows: chạy `ipconfig` trong PowerShell/CMD, VD: `192.168.1.x`).
 2. Tạo hoặc cập nhật file `frontEnd/.env`:
    ```env
    EXPO_PUBLIC_API_URL=http://<IP_MAY_TINH>:3000/api
