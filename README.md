@@ -1,6 +1,6 @@
 # MobileApp-QLSV — Hệ thống Quản lý Sinh viên & Học vụ Khoa CNTT
 
-Ứng dụng di động đa nền tảng (**iOS / Android / Web**) phục vụ quản lý sinh viên, giảng viên, học vụ và điều phối nghiệp vụ cấp Khoa, xây dựng Full-Stack với **Expo / React Native** (Frontend) và **Express + Sequelize + MySQL/XAMPP** (Backend), hỗ trợ **28 bảng chuẩn quan hệ**, **18 quyền RBAC động**, **Tiếng Việt UTF-8 / Telex chuẩn iOS & Android**, cùng các tính năng quản trị IT nâng cao.
+Ứng dụng di động đa nền tảng (**iOS / Android / Web**) phục vụ quản lý sinh viên, giảng viên, học vụ và điều phối nghiệp vụ cấp Khoa, xây dựng Full-Stack với **Expo / React Native** (Frontend) và **Express + Sequelize + MySQL/XAMPP** (Backend), hỗ trợ **29 bảng chuẩn quan hệ** (bao gồm bảng riêng `app_info`), **18 quyền RBAC động**, lưu ảnh Logo & Avatar dạng **mã Base64 Data URI trực tiếp trong MySQL (`LONGTEXT`)**, và **Tiếng Việt UTF-8 / Telex chuẩn iOS & Android**.
 
 ---
 
@@ -19,8 +19,8 @@
 ### Backend (`backEnd/`)
 - **Framework:** Node.js (ESM) + Express (`^4.21.2`)
 - **ORM & Database:** Sequelize (`^6.37.5`) + `mysql2` kết nối **MySQL (XAMPP)** với `utf8mb4_unicode_ci` (`SET NAMES utf8mb4` trên mọi kết nối) và middleware chuẩn hóa chuỗi đầu vào **Unicode NFC** (đồng bộ tìm kiếm/lưu Tiếng Việt giữa iOS & MySQL).
-- **Bảo mật & Upload:** JWT (`jsonwebtoken`), mã hóa mật khẩu `bcryptjs`, phân quyền RBAC động (`requirePermission`) trực tiếp từ MySQL, lưu file ảnh upload tĩnh tại `backEnd/uploads/` (`/uploads`), `helmet`, `cors`, `morgan`.
-- **SQL & Seed:** File DDL `backEnd/sql/schema.sql` (28 bảng) và script `npm run seed` nạp đồng bộ dữ liệu mẫu trực tiếp từ `frontEnd/src/data/tables/`.
+- **Bảo mật & Lưu ảnh trong DB:** JWT (`jsonwebtoken`), mã hóa mật khẩu `bcryptjs`, phân quyền RBAC động (`requirePermission`) trực tiếp từ MySQL, tự chuyển ảnh Logo & Ảnh sinh viên thành mã **Base64 Data URI** (`data:image/...;base64,...`) lưu trực tiếp vào cột `LONGTEXT` trong MySQL (`app_info.logo_url`, `students.avatar`), `helmet`, `cors`, `morgan`.
+- **SQL & Seed:** File DDL `backEnd/sql/schema.sql` (29 bảng) và script `npm run seed` nạp đồng bộ dữ liệu mẫu trực tiếp từ `frontEnd/src/data/tables/`.
 
 ---
 
@@ -72,11 +72,11 @@ Bảng `users` tổng hợp toàn bộ tài khoản đăng nhập của **Phòng
 
 ---
 
-## 4. Kiến trúc dữ liệu (28 bảng MySQL chuẩn quan hệ)
+## 4. Kiến trúc dữ liệu (29 bảng MySQL chuẩn quan hệ)
 
-Dữ liệu mẫu chuẩn hóa theo nguyên tắc **1 file = 1 table** tại `frontEnd/src/data/tables/`, ánh xạ 1-1 sang **28 Sequelize Models** tại `backEnd/src/models/` và `backEnd/sql/schema.sql`:
+Dữ liệu mẫu chuẩn hóa theo nguyên tắc **1 file = 1 table** tại `frontEnd/src/data/tables/`, ánh xạ 1-1 sang **29 Sequelize Models** tại `backEnd/src/models/` và `backEnd/sql/schema.sql`:
 
-- **Hệ thống, Phân quyền & Cài đặt IT (6 bảng):** `users`, `permissions`, `role_permissions`, `audit_logs`, `email_domains`, `system_settings`
+- **Hệ thống, Phân quyền, Thông tin App & Cài đặt IT (7 bảng):** `users`, `permissions`, `role_permissions`, `audit_logs`, `email_domains`, `system_settings`, `app_info`
 - **Danh mục nền (5 bảng):** `majors`, `semesters`, `lecturers`, `classes`, `subjects`
 - **Hồ sơ & Học tập (6 bảng):** `students`, `grades`, `timetables`, `attendances`, `exams`, `graduation_standards`
 - **Nghiệp vụ Khoa & Tương tác (11 bảng):** `academic_warnings`, `student_requests`, `theses`, `internships`, `scientific_research`, `tuitions`, `scholarships`, `events`, `event_registrations`, `notifications`, `alumni_surveys`

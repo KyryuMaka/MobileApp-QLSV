@@ -18,7 +18,7 @@ const Student = sequelize.define(
       allowNull: false,
       defaultValue: "active",
     },
-    avatar: { type: DataTypes.STRING(500), allowNull: true },
+    avatar: { type: DataTypes.TEXT("long"), allowNull: true },
   },
   { tableName: "students" }
 );

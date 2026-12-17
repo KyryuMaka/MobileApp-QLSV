@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS `students` (
   `address` VARCHAR(255) NULL,
   `class_id` VARCHAR(64) NOT NULL,
   `status` ENUM('active','on_leave','graduated') NOT NULL DEFAULT 'active',
-  `avatar` VARCHAR(500) NULL,
+  `avatar` LONGTEXT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_students_code` (`student_code`),
   CONSTRAINT `fk_students_class` FOREIGN KEY (`class_id`) REFERENCES `classes`(`id`)
@@ -378,6 +378,27 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
   `value` TEXT NOT NULL,
   `description` VARCHAR(255) NULL DEFAULT '',
   PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `app_info` (
+  `id` VARCHAR(32) NOT NULL DEFAULT 'default',
+  `app_name` VARCHAR(150) NOT NULL DEFAULT 'Hệ thống Quản lý Sinh viên Khoa CNTT',
+  `short_name` VARCHAR(60) NOT NULL DEFAULT 'QLSV-CNTT',
+  `school_name` VARCHAR(150) NOT NULL DEFAULT 'Trường Đại Học',
+  `faculty_name` VARCHAR(150) NOT NULL DEFAULT 'KHOA CÔNG NGHỆ THÔNG TIN',
+  `subtitle` VARCHAR(255) NULL DEFAULT 'Hệ thống Quản lý & Học vụ Tích hợp',
+  `version` VARCHAR(32) NOT NULL DEFAULT '1.0.0',
+  `logo_url` LONGTEXT NOT NULL,
+  `logo_shape` ENUM('rounded','circle','square') NOT NULL DEFAULT 'rounded',
+  `logo_fit` ENUM('contain','cover') NOT NULL DEFAULT 'contain',
+  `logo_bg` VARCHAR(32) NOT NULL DEFAULT '#ffffff',
+  `support_email` VARCHAR(150) NULL DEFAULT 'hotro.cntt@university.edu.vn',
+  `support_phone` VARCHAR(40) NULL DEFAULT '028 3800 1234',
+  `address` VARCHAR(255) NULL DEFAULT 'Khu đô thị Đại học, TP. Hồ Chí Minh',
+  `website` VARCHAR(255) NULL DEFAULT 'https://fit.university.edu.vn',
+  `copyright` VARCHAR(255) NULL DEFAULT '© 2026 Khoa Công nghệ Thông tin',
+  `updated_at` VARCHAR(32) NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

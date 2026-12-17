@@ -79,9 +79,18 @@ export default function RoleManagementScreen({ navigation }) {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [editBrandingModalVisible, setEditBrandingModalVisible] = useState(false);
   const [draftLogoUrl, setDraftLogoUrl] = useState("");
+  const [draftExternalLogoUrl, setDraftExternalLogoUrl] = useState("");
+  const [draftAppName, setDraftAppName] = useState("");
+  const [draftShortName, setDraftShortName] = useState("");
+  const [draftVersion, setDraftVersion] = useState("1.0.0");
   const [draftSchoolName, setDraftSchoolName] = useState("");
   const [draftFacultyName, setDraftFacultyName] = useState("");
   const [draftSubtitle, setDraftSubtitle] = useState("");
+  const [draftSupportEmail, setDraftSupportEmail] = useState("");
+  const [draftSupportPhone, setDraftSupportPhone] = useState("");
+  const [draftAddress, setDraftAddress] = useState("");
+  const [draftWebsite, setDraftWebsite] = useState("");
+  const [draftCopyright, setDraftCopyright] = useState("");
   const [draftLogoShape, setDraftLogoShape] = useState("rounded");
   const [draftLogoFit, setDraftLogoFit] = useState("contain");
   const [draftLogoBg, setDraftLogoBg] = useState("#ffffff");
@@ -329,8 +338,9 @@ export default function RoleManagementScreen({ navigation }) {
       if (res.branding) {
         setBranding(res.branding);
         setDraftLogoUrl(res.branding.logoUrl || "");
+        setDraftExternalLogoUrl("");
       }
-      Alert.alert("Thành công", "Đã cập nhật hình ảnh logo phần mềm!");
+      Alert.alert("Thành công", "Đã lưu ảnh logo dạng mã Base64 trực tiếp vào MySQL (bảng app_info)!");
       loadAll();
     } finally {
       setUploadingLogo(false);
@@ -351,7 +361,7 @@ export default function RoleManagementScreen({ navigation }) {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.75,
+        quality: 0.65,
         base64: true,
       });
       if (!result.canceled && result.assets?.[0]) {
@@ -376,7 +386,7 @@ export default function RoleManagementScreen({ navigation }) {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.75,
+        quality: 0.65,
         base64: true,
       });
       if (!result.canceled && result.assets?.[0]) {
@@ -388,10 +398,20 @@ export default function RoleManagementScreen({ navigation }) {
   };
 
   const openEditBrandingModal = () => {
-    setDraftLogoUrl(branding?.logoUrl || "");
+    const curLogo = branding?.logoUrl || "";
+    setDraftLogoUrl(curLogo);
+    setDraftExternalLogoUrl(curLogo.startsWith("data:image/") ? "" : curLogo);
+    setDraftAppName(branding?.appName || "Hệ thống Quản lý Sinh viên Khoa CNTT");
+    setDraftShortName(branding?.shortName || "QLSV-CNTT");
+    setDraftVersion(branding?.version || "1.0.0");
     setDraftSchoolName(branding?.schoolName || "Trường Đại Học");
     setDraftFacultyName(branding?.facultyName || "KHOA CÔNG NGHỆ THÔNG TIN");
     setDraftSubtitle(branding?.subtitle || "Hệ thống Quản lý & Học vụ Tích hợp");
+    setDraftSupportEmail(branding?.supportEmail || "");
+    setDraftSupportPhone(branding?.supportPhone || "");
+    setDraftAddress(branding?.address || "");
+    setDraftWebsite(branding?.website || "");
+    setDraftCopyright(branding?.copyright || "");
     setDraftLogoShape(branding?.logoShape || "rounded");
     setDraftLogoFit(branding?.logoFit || "contain");
     setDraftLogoBg(branding?.logoBg || "#ffffff");
@@ -401,11 +421,22 @@ export default function RoleManagementScreen({ navigation }) {
   const handleSaveBranding = async () => {
     setSavingBranding(true);
     try {
+      const nextLogoUrl = draftExternalLogoUrl.trim()
+        ? draftExternalLogoUrl.trim()
+        : draftLogoUrl;
       const res = await updateAppBranding({
-        logoUrl: draftLogoUrl.trim(),
+        appName: draftAppName.trim() || "Hệ thống Quản lý Sinh viên Khoa CNTT",
+        shortName: draftShortName.trim() || "QLSV-CNTT",
+        version: draftVersion.trim() || "1.0.0",
+        logoUrl: nextLogoUrl,
         schoolName: draftSchoolName.trim() || "Trường Đại Học",
         facultyName: draftFacultyName.trim() || "KHOA CÔNG NGHỆ THÔNG TIN",
         subtitle: draftSubtitle.trim() || "Hệ thống Quản lý & Học vụ Tích hợp",
+        supportEmail: draftSupportEmail.trim(),
+        supportPhone: draftSupportPhone.trim(),
+        address: draftAddress.trim(),
+        website: draftWebsite.trim(),
+        copyright: draftCopyright.trim(),
         logoShape: draftLogoShape,
         logoFit: draftLogoFit,
         logoBg: draftLogoBg,
@@ -418,7 +449,7 @@ export default function RoleManagementScreen({ navigation }) {
         setBranding(res.branding);
       }
       setEditBrandingModalVisible(false);
-      Alert.alert("Thành công", "Đã cập nhật cấu hình Logo & Nhận diện phần mềm!");
+      Alert.alert("Thành công", "Đã lưu thông tin ứng dụng & logo vào bảng app_info!");
       loadAll();
     } finally {
       setSavingBranding(false);
@@ -1685,7 +1716,7 @@ export default function RoleManagementScreen({ navigation }) {
               >
                 <AppLogo
                   branding={{
-                    logoUrl: draftLogoUrl,
+                    logoUrl: draftExternalLogoUrl.trim() || draftLogoUrl,
                     logoShape: draftLogoShape,
                     logoFit: draftLogoFit,
                     logoBg: draftLogoBg,
@@ -1827,6 +1858,63 @@ export default function RoleManagementScreen({ navigation }) {
               </View>
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Tên ứng dụng (Tiếng Việt)
+              </Text>
+              <TextInput
+                value={draftAppName}
+                onChangeText={setDraftAppName}
+                placeholder="VD: Hệ thống Quản lý Sinh viên Khoa CNTT"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 10,
+                }}
+              />
+
+              <View style={{ flexDirection: "row", marginBottom: 10 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Tên viết tắt
+                  </Text>
+                  <TextInput
+                    value={draftShortName}
+                    onChangeText={setDraftShortName}
+                    placeholder="QLSV-CNTT"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#cbd5e1",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 14,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Phiên bản
+                  </Text>
+                  <TextInput
+                    value={draftVersion}
+                    onChangeText={setDraftVersion}
+                    placeholder="1.0.0"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#cbd5e1",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 14,
+                    }}
+                  />
+                </View>
+              </View>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
                 Tên Trường (Tiếng Việt)
               </Text>
               <TextInput
@@ -1880,15 +1968,128 @@ export default function RoleManagementScreen({ navigation }) {
                 }}
               />
 
+              <View style={{ flexDirection: "row", marginBottom: 10 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Hotline hỗ trợ
+                  </Text>
+                  <TextInput
+                    value={draftSupportPhone}
+                    onChangeText={setDraftSupportPhone}
+                    placeholder="028 3800 1234"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#cbd5e1",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 13,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Email hỗ trợ IT
+                  </Text>
+                  <TextInput
+                    value={draftSupportEmail}
+                    onChangeText={setDraftSupportEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    placeholder="hotro@university.edu.vn"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#cbd5e1",
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      fontSize: 13,
+                    }}
+                  />
+                </View>
+              </View>
+
               <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
-                Link ảnh Logo (URL ngoài hoặc tự động sau khi tải lên)
+                Địa chỉ Trường / Khoa
               </Text>
               <TextInput
-                value={draftLogoUrl}
-                onChangeText={setDraftLogoUrl}
+                value={draftAddress}
+                onChangeText={setDraftAddress}
+                placeholder="VD: Khu đô thị Đại học, TP. Hồ Chí Minh"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 10,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Website & Bản quyền
+              </Text>
+              <TextInput
+                value={draftWebsite}
+                onChangeText={setDraftWebsite}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="Để trống để dùng logo mặc định hoặc dán https://..."
+                placeholder="https://fit.university.edu.vn"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  marginBottom: 8,
+                }}
+              />
+              <TextInput
+                value={draftCopyright}
+                onChangeText={setDraftCopyright}
+                placeholder="© 2026 Khoa Công nghệ Thông tin"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  marginBottom: 10,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Link ảnh Logo ngoài (tùy chọn)
+              </Text>
+              {draftLogoUrl?.startsWith("data:image/") && !draftExternalLogoUrl && (
+                <View
+                  style={{
+                    backgroundColor: "#ecfdf5",
+                    borderWidth: 1,
+                    borderColor: "#a7f3d0",
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    marginBottom: 8,
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#047857", marginLeft: 5, flex: 1 }}>
+                    Đang dùng ảnh mã Base64 lưu trực tiếp trong MySQL (app_info)
+                  </Text>
+                </View>
+              )}
+              <TextInput
+                value={draftExternalLogoUrl}
+                onChangeText={setDraftExternalLogoUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="Để trống để giữ ảnh Base64 hiện tại hoặc dán https://..."
                 style={{
                   borderWidth: 1,
                   borderColor: "#cbd5e1",

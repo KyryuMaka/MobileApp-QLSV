@@ -70,10 +70,14 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-// Public Branding (màn Đăng nhập đọc logo & tên trường/khoa trước khi đăng nhập)
+// Public App Info & Branding (màn Đăng nhập đọc logo & thông tin app từ bảng app_info trước khi đăng nhập)
 app.get("/api/branding", async (_req, res) => {
   const branding = await getBrandingSettings();
   res.json(branding);
+});
+app.get("/api/app-info", async (_req, res) => {
+  const appInfo = await getBrandingSettings();
+  res.json(appInfo);
 });
 
 // Mount toàn bộ REST API Routes

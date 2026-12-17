@@ -551,8 +551,8 @@ router.delete(
   })
 );
 
-// ================= IT SETTINGS: UPLOAD & CHỈNH SỬA LOGO / THƯƠNG HIỆU =================
-// GET /api/admin/branding
+// ================= IT SETTINGS: BẢNG APP_INFO (THÔNG TIN APP & LOGO BASE64) =================
+// GET /api/admin/branding & /api/admin/app-info
 router.get(
   "/branding",
   authenticate,
@@ -561,8 +561,16 @@ router.get(
     res.json(branding);
   })
 );
+router.get(
+  "/app-info",
+  authenticate,
+  asyncHandler(async (_req, res) => {
+    const info = await getBrandingSettings();
+    res.json(info);
+  })
+);
 
-// POST /api/admin/branding/logo (Upload ảnh logo từ máy dưới dạng Base64)
+// POST /api/admin/branding/logo (Chuyển ảnh sang mã Base64 Data URI và lưu trực tiếp vào MySQL app_info.logo_url)
 router.post(
   "/branding/logo",
   authenticate,
@@ -574,9 +582,9 @@ router.post(
       await appendAuditLog({
         actorUserId: req.user.id,
         action: "UPLOAD_APP_LOGO",
-        targetType: "system_setting",
-        targetId: "app_logo_url",
-        detail: `Tải lên ảnh logo phần mềm mới (${branding.logoUrl})`,
+        targetType: "app_info",
+        targetId: "default",
+        detail: `Tải lên ảnh logo phần mềm (lưu mã Base64 trực tiếp trong MySQL app_info)`,
       });
       res.status(201).json({ success: true, branding });
     } catch (err) {
@@ -585,45 +593,50 @@ router.post(
   })
 );
 
-// PUT /api/admin/branding (Chỉnh sửa URL logo, kiểu hiển thị, màu nền, tên trường/khoa)
-router.put(
-  "/branding",
-  authenticate,
-  requirePermission("system.manage_roles"),
-  asyncHandler(async (req, res) => {
-    const body = req.body || {};
-    const prev = await getBrandingSettings();
+const handleUpdateAppInfo = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const prev = await getBrandingSettings();
 
-    // Nếu người dùng đổi sang URL ngoài hoặc xóa trống logoUrl, dọn file local cũ
-    if (
-      body.logoUrl !== undefined &&
-      body.logoUrl !== prev.logoUrl &&
-      prev.logoUrl?.startsWith("/uploads/")
-    ) {
-      removeUploadedLogoFile(prev.logoUrl);
-    }
+  if (
+    body.logoUrl !== undefined &&
+    body.logoUrl !== prev.logoUrl &&
+    prev.logoUrl?.startsWith("/uploads/")
+  ) {
+    removeUploadedLogoFile(prev.logoUrl);
+  }
 
-    const branding = await saveBrandingSettings({
-      logoUrl: body.logoUrl,
-      schoolName: body.schoolName,
-      facultyName: body.facultyName,
-      subtitle: body.subtitle,
-      logoShape: body.logoShape,
-      logoFit: body.logoFit,
-      logoBg: body.logoBg,
-    });
+  const branding = await saveBrandingSettings({
+    appName: body.appName,
+    shortName: body.shortName,
+    schoolName: body.schoolName,
+    facultyName: body.facultyName,
+    subtitle: body.subtitle,
+    version: body.version,
+    logoUrl: body.logoUrl,
+    logoShape: body.logoShape,
+    logoFit: body.logoFit,
+    logoBg: body.logoBg,
+    supportEmail: body.supportEmail,
+    supportPhone: body.supportPhone,
+    address: body.address,
+    website: body.website,
+    copyright: body.copyright,
+  });
 
-    await appendAuditLog({
-      actorUserId: req.user.id,
-      action: "UPDATE_APP_BRANDING",
-      targetType: "system_setting",
-      targetId: "branding",
-      detail: `Cập nhật cấu hình logo & nhận diện: ${branding.facultyName} (${branding.logoShape}/${branding.logoFit})`,
-    });
+  await appendAuditLog({
+    actorUserId: req.user.id,
+    action: "UPDATE_APP_INFO",
+    targetType: "app_info",
+    targetId: "default",
+    detail: `Cập nhật thông tin ứng dụng: ${branding.appName} v${branding.version} (${branding.facultyName})`,
+  });
 
-    res.json({ success: true, branding });
-  })
-);
+  res.json({ success: true, branding, appInfo: branding });
+});
+
+// PUT /api/admin/branding & /api/admin/app-info
+router.put("/branding", authenticate, requirePermission("system.manage_roles"), handleUpdateAppInfo);
+router.put("/app-info", authenticate, requirePermission("system.manage_roles"), handleUpdateAppInfo);
 
 // DELETE /api/admin/branding/logo (Khôi phục logo mặc định)
 router.delete(
@@ -639,8 +652,8 @@ router.delete(
     await appendAuditLog({
       actorUserId: req.user.id,
       action: "RESET_APP_LOGO",
-      targetType: "system_setting",
-      targetId: "app_logo_url",
+      targetType: "app_info",
+      targetId: "default",
       detail: "Khôi phục logo phần mềm về biểu tượng mặc định",
     });
     res.json({ success: true, branding });

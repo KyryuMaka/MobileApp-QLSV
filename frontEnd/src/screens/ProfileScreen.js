@@ -16,6 +16,8 @@ import TextInput from "../components/AppTextInput";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useBranding } from "../context/BrandingContext";
+import AppLogo from "../components/AppLogo";
 import { promptPickStudentPhoto } from "../utils/studentPhotoPicker";
 import {
   fetchStudentById,
@@ -102,6 +104,7 @@ const formatDateVN = (iso) => {
 
 export default function ProfileScreen({ navigation }) {
   const { user, logout, updateUser } = useAuth();
+  const { branding } = useBranding();
   const [studentProfile, setStudentProfile] = useState(null);
   const [lecturerProfile, setLecturerProfile] = useState(null);
   const [activePermissions, setActivePermissions] = useState([]);
@@ -714,6 +717,63 @@ export default function ProfileScreen({ navigation }) {
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
               </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Thông tin ứng dụng (đồng bộ trực tiếp từ bảng app_info) */}
+          <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-xs font-extrabold text-slate-400 uppercase tracking-wider">
+                Thông tin ứng dụng
+              </Text>
+              <View className="bg-slate-100 px-2.5 py-0.5 rounded-full">
+                <Text className="text-[10px] font-bold text-slate-600">
+                  v{branding?.version || "1.0.0"}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center py-2 border-b border-slate-100">
+              <AppLogo branding={branding} size={46} style={{ marginRight: 12 }} />
+              <View className="flex-1">
+                <Text className="text-sm font-extrabold text-slate-800" numberOfLines={2}>
+                  {branding?.appName || "Hệ thống Quản lý Sinh viên Khoa CNTT"}
+                </Text>
+                <Text className="text-[11px] text-slate-500 mt-0.5" numberOfLines={1}>
+                  {branding?.schoolName} • {branding?.facultyName}
+                </Text>
+              </View>
+            </View>
+            {Boolean(branding?.supportPhone) && (
+              <InfoRow
+                icon="call-outline"
+                label="Hotline hỗ trợ"
+                value={branding.supportPhone}
+                onPress={() => Linking.openURL(`tel:${branding.supportPhone}`)}
+              />
+            )}
+            {Boolean(branding?.supportEmail) && (
+              <InfoRow
+                icon="mail-outline"
+                label="Email hỗ trợ IT"
+                value={branding.supportEmail}
+                onPress={() => Linking.openURL(`mailto:${branding.supportEmail}`)}
+              />
+            )}
+            {Boolean(branding?.website) && (
+              <InfoRow
+                icon="globe-outline"
+                label="Website"
+                value={branding.website}
+                onPress={() => Linking.openURL(branding.website)}
+              />
+            )}
+            {Boolean(branding?.address) && (
+              <InfoRow icon="business-outline" label="Địa chỉ" value={branding.address} />
+            )}
+            {Boolean(branding?.copyright) && (
+              <Text className="text-[11px] text-slate-400 text-center mt-3 font-medium">
+                {branding.copyright}
+              </Text>
             )}
           </View>
 

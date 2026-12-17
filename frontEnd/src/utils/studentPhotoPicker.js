@@ -16,7 +16,7 @@ export const pickStudentPhoto = async (source = "library") => {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [3, 4],
-        quality: 0.75,
+        quality: 0.65,
         base64: true,
       });
       if (res.canceled || !res.assets?.[0]) return null;

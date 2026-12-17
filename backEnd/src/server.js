@@ -1,10 +1,25 @@
 import "dotenv/config";
 import app from "./app.js";
 import { ensureDatabaseExists } from "./config/database.js";
-import { sequelize, SystemSetting, Permission, RolePermission } from "./models/index.js";
+import { sequelize, SystemSetting, AppInfo, Permission, RolePermission } from "./models/index.js";
+import { ensureAppInfoInitialized } from "./utils/branding.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
+
+// Đảm bảo các cột ảnh trong DB hiện có đều là LONGTEXT để lưu trực tiếp mã ảnh Base64
+const ensureLongTextMediaColumns = async () => {
+  try {
+    await sequelize.query("ALTER TABLE `students` MODIFY COLUMN `avatar` LONGTEXT NULL;");
+  } catch {
+    // Bỏ qua nếu bảng chưa tồn tại hoặc đã là LONGTEXT
+  }
+  try {
+    await sequelize.query("ALTER TABLE `app_info` MODIFY COLUMN `logo_url` LONGTEXT NOT NULL;");
+  } catch {
+    // Bỏ qua nếu đã là LONGTEXT
+  }
+};
 
 // Đảm bảo các quyền mới bổ sung tồn tại trên MySQL hiện hành mà không cần seed lại DB
 const ensureBuiltInPermissions = async () => {
@@ -41,8 +56,11 @@ const startServer = async () => {
   try {
     await ensureDatabaseExists();
     await sequelize.authenticate();
-    // Đảm bảo bảng system_settings & quyền mới tồn tại kể cả khi DB đã seed trước đó
+    // Đảm bảo các bảng mới & cột LONGTEXT lưu Base64 tồn tại mà không cần chạy lại seed
     await SystemSetting.sync();
+    await AppInfo.sync();
+    await ensureLongTextMediaColumns();
+    await ensureAppInfoInitialized();
     await ensureBuiltInPermissions();
     console.log("[MySQL] Kết nối thành công tới cơ sở dữ liệu:", process.env.DB_NAME || "qlsv_db");
 
