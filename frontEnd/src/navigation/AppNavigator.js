@@ -1,7 +1,9 @@
 import React from "react";
+import { Platform } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 // Context xác thực
@@ -120,8 +122,24 @@ function HubStack() {
   );
 }
 
+// Hook tính toán thanh điều hướng dưới tự động tránh thanh Home Indicator (iOS) & thanh điều hướng hệ thống (Android)
+function useResponsiveTabBarStyle() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, Platform.OS === "android" ? 12 : 10);
+  return {
+    backgroundColor: "#ffffff",
+    borderTopColor: "#e2e8f0",
+    borderTopWidth: 1,
+    height: 58 + bottomPadding,
+    paddingBottom: bottomPadding,
+    paddingTop: 8,
+  };
+}
+
 // 4. Tab Sinh viên
 function StudentTabNavigator() {
+  const tabBarStyle = useResponsiveTabBarStyle();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -137,14 +155,9 @@ function StudentTabNavigator() {
         },
         tabBarActiveTintColor: "#2563eb",
         tabBarInactiveTintColor: "#94a3b8",
-        tabBarStyle: {
-          backgroundColor: "#ffffff",
-          borderTopColor: "#f1f5f9",
-          height: 60,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarHideOnKeyboard: Platform.OS === "android",
+        tabBarStyle,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", marginBottom: 2 },
       })}
     >
       <Tab.Screen
@@ -196,6 +209,8 @@ function StudentTabNavigator() {
 
 // 5. Tab Admin / Giảng viên
 function AdminTabNavigator() {
+  const tabBarStyle = useResponsiveTabBarStyle();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -211,14 +226,9 @@ function AdminTabNavigator() {
         tabBarActiveTintColor: "#2563eb",
         tabBarInactiveTintColor: "#94a3b8",
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: "#ffffff",
-          borderTopColor: "#f1f5f9",
-          height: 60,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarHideOnKeyboard: Platform.OS === "android",
+        tabBarStyle,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", marginBottom: 2 },
       })}
     >
       <Tab.Screen name="StudentsTab" component={AdminStudentStack} options={{ title: "Sinh Viên" }} />
