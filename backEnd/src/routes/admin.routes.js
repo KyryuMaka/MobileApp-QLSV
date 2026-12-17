@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { Op } from "sequelize";
 import {
   User,
   Student,
@@ -380,6 +381,14 @@ router.post(
       await EmailDomain.update({ isDefault: false }, { where: {} });
     }
 
+    const exists = await EmailDomain.findOne({ where: { domain: raw } });
+    if (exists) {
+      return res.status(409).json({
+        success: false,
+        message: `Tên miền "${raw}" đã tồn tại trong danh sách!`,
+      });
+    }
+
     const created = await EmailDomain.create({
       id: makeId("dom"),
       domain: raw,
@@ -396,6 +405,67 @@ router.post(
     });
 
     res.status(201).json({ success: true, domain: created });
+  })
+);
+
+// PUT /api/admin/domains/:id (Chỉnh sửa tên miền, mô tả & trạng thái mặc định)
+router.put(
+  "/domains/:id",
+  authenticate,
+  requirePermission("system.manage_roles"),
+  asyncHandler(async (req, res) => {
+    const target = await EmailDomain.findByPk(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy tên miền." });
+    }
+
+    const raw = (req.body?.domain ?? target.domain)
+      .trim()
+      .toLowerCase()
+      .replace(/^@?(st\.)?/i, "");
+    const label =
+      req.body?.label !== undefined ? String(req.body.label).trim() : target.label;
+
+    if (!raw || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(raw)) {
+      return res.status(400).json({
+        success: false,
+        message: "Tên miền không hợp lệ! Ví dụ hợp lệ: university.edu.vn",
+      });
+    }
+
+    const duplicate = await EmailDomain.findOne({
+      where: { domain: raw, id: { [Op.ne]: target.id } },
+    });
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: `Tên miền "${raw}" đã tồn tại trong danh sách!`,
+      });
+    }
+
+    const wantDefault =
+      req.body?.isDefault !== undefined ? Boolean(req.body.isDefault) : target.isDefault;
+    if (wantDefault && !target.isDefault) {
+      await EmailDomain.update({ isDefault: false }, { where: {} });
+    }
+    const nextDefault = target.isDefault ? true : wantDefault;
+
+    const oldDomain = target.domain;
+    await target.update({
+      domain: raw,
+      label: label || `Tên miền ${raw}`,
+      isDefault: nextDefault,
+    });
+
+    await appendAuditLog({
+      actorUserId: req.user.id,
+      action: "UPDATE_EMAIL_DOMAIN",
+      targetType: "email_domain",
+      targetId: target.id,
+      detail: `Cập nhật tên miền email "${oldDomain}" → "${target.domain}" (${target.label})`,
+    });
+
+    res.json({ success: true, domain: target });
   })
 );
 

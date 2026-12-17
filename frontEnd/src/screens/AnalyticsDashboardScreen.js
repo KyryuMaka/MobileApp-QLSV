@@ -5,12 +5,12 @@ import {
   ScrollView,
   TouchableOpacity,
   Modal,
-  TextInput,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import MetricCard from "../components/MetricCard";
 import { fetchAnalyticsData } from "../services/api";

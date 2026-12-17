@@ -7,11 +7,11 @@ import {
   Switch,
   Alert,
   Modal,
-  TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -29,6 +29,7 @@ import {
   fetchAuditLogs,
   fetchEmailDomains,
   createEmailDomain,
+  updateEmailDomain,
   setDefaultEmailDomain,
   deleteEmailDomain,
 } from "../services/api";
@@ -62,6 +63,12 @@ export default function RoleManagementScreen({ navigation }) {
   const [domains, setDomains] = useState([]);
   const [newDomain, setNewDomain] = useState("");
   const [newDomainLabel, setNewDomainLabel] = useState("");
+  const [editDomainModalVisible, setEditDomainModalVisible] = useState(false);
+  const [editingDomain, setEditingDomain] = useState(null);
+  const [editDomainValue, setEditDomainValue] = useState("");
+  const [editDomainLabel, setEditDomainLabel] = useState("");
+  const [editDomainIsDefault, setEditDomainIsDefault] = useState(false);
+  const [savingDomain, setSavingDomain] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Modal Tạo tài khoản mới
@@ -224,6 +231,40 @@ export default function RoleManagementScreen({ navigation }) {
       return;
     }
     loadAll();
+  };
+
+  const openEditDomainModal = (dom) => {
+    setEditingDomain(dom);
+    setEditDomainValue(dom.domain || "");
+    setEditDomainLabel(dom.label || "");
+    setEditDomainIsDefault(Boolean(dom.isDefault));
+    setEditDomainModalVisible(true);
+  };
+
+  const handleSaveEditDomain = async () => {
+    if (!editingDomain) return;
+    if (!editDomainValue.trim()) {
+      Alert.alert("Thiếu thông tin", "Tên miền không được để trống!");
+      return;
+    }
+    setSavingDomain(true);
+    try {
+      const res = await updateEmailDomain(editingDomain.id, {
+        domain: editDomainValue.trim(),
+        label: editDomainLabel.trim(),
+        isDefault: editDomainIsDefault,
+      });
+      if (!res.success) {
+        Alert.alert("Không thể cập nhật domain", res.message);
+        return;
+      }
+      setEditDomainModalVisible(false);
+      setEditingDomain(null);
+      Alert.alert("Thành công", `Đã cập nhật tên miền thành "@st.${res.domain?.domain || editDomainValue.trim()}".`);
+      loadAll();
+    } finally {
+      setSavingDomain(false);
+    }
   };
 
   const handleDeleteDomain = (dom) => {
@@ -766,14 +807,22 @@ export default function RoleManagementScreen({ navigation }) {
                     </Text>
                   </View>
 
-                  {dom.isDefault ? (
-                    <View style={{ backgroundColor: "#f3e8ff", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9999 }}>
-                      <Text style={{ fontSize: 10, fontWeight: "800", color: "#7e22ce" }}>
-                        ĐANG ÁP DỤNG
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    {dom.isDefault ? (
+                      <View
+                        style={{
+                          backgroundColor: "#f3e8ff",
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 9999,
+                          marginRight: 6,
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: "800", color: "#7e22ce" }}>
+                          ĐANG ÁP DỤNG
+                        </Text>
+                      </View>
+                    ) : (
                       <TouchableOpacity
                         onPress={() => handleSetDefaultDomain(dom)}
                         style={{
@@ -787,9 +836,32 @@ export default function RoleManagementScreen({ navigation }) {
                         }}
                       >
                         <Text style={{ fontSize: 11, fontWeight: "700", color: "#2563eb" }}>
-                          Chọn mặc định
+                          Mặc định
                         </Text>
                       </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => openEditDomainModal(dom)}
+                      style={{
+                        backgroundColor: "#fef3c7",
+                        borderWidth: 1,
+                        borderColor: "#fde68a",
+                        paddingHorizontal: 8,
+                        paddingVertical: 6,
+                        borderRadius: 10,
+                        marginRight: dom.isDefault ? 0 : 6,
+                        flexDirection: "row",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Ionicons name="pencil-outline" size={13} color="#b45309" />
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: "#b45309", marginLeft: 3 }}>
+                        Sửa
+                      </Text>
+                    </TouchableOpacity>
+
+                    {!dom.isDefault && (
                       <TouchableOpacity
                         onPress={() => handleDeleteDomain(dom)}
                         style={{
@@ -802,8 +874,8 @@ export default function RoleManagementScreen({ navigation }) {
                       >
                         <Ionicons name="trash-outline" size={14} color="#e11d48" />
                       </TouchableOpacity>
-                    </View>
-                  )}
+                    )}
+                  </View>
                 </View>
               </View>
             ))}
@@ -1070,6 +1142,172 @@ export default function RoleManagementScreen({ navigation }) {
                 </TouchableOpacity>
               </View>
             </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* MODAL CHỈNH SỬA DOMAIN EMAIL */}
+      <Modal
+        visible={editDomainModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditDomainModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(15,23,42,0.5)",
+            justifyContent: "flex-end",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "#ffffff",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a" }}>
+                Chỉnh sửa tên miền Email
+              </Text>
+              <TouchableOpacity onPress={() => setEditDomainModalVisible(false)}>
+                <Ionicons name="close" size={22} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: "#f5f3ff",
+                borderWidth: 1,
+                borderColor: "#ddd6fe",
+                borderRadius: 12,
+                padding: 10,
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 11, color: "#6d28d9" }}>
+                Xem trước định dạng email sinh viên:
+              </Text>
+              <Text style={{ fontSize: 13, fontWeight: "800", color: "#5b21b6", marginTop: 2 }}>
+                ansv007@st.
+                {(editDomainValue || "university.edu.vn")
+                  .trim()
+                  .toLowerCase()
+                  .replace(/^@?(st\.)?/i, "")}
+              </Text>
+            </View>
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Tên miền (Domain) *
+            </Text>
+            <TextInput
+              value={editDomainValue}
+              onChangeText={setEditDomainValue}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="VD: university.edu.vn"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 12,
+              }}
+            />
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Mô tả tên miền (Tiếng Việt)
+            </Text>
+            <TextInput
+              value={editDomainLabel}
+              onChangeText={setEditDomainLabel}
+              placeholder="VD: Tên miền chính Trường Đại học"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 12,
+              }}
+            />
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                backgroundColor: "#f8fafc",
+                borderWidth: 1,
+                borderColor: "#e2e8f0",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 16,
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: "#0f172a" }}>
+                  Đặt làm tên miền mặc định
+                </Text>
+                <Text style={{ fontSize: 11, color: "#64748b", marginTop: 1 }}>
+                  {editingDomain?.isDefault
+                    ? "Tên miền này đang được áp dụng mặc định"
+                    : "Tự động áp dụng cho biểu mẫu thêm sinh viên"}
+                </Text>
+              </View>
+              <Switch
+                value={editDomainIsDefault}
+                disabled={Boolean(editingDomain?.isDefault)}
+                onValueChange={setEditDomainIsDefault}
+                trackColor={{ false: "#cbd5e1", true: "#a855f7" }}
+                thumbColor="#ffffff"
+              />
+            </View>
+
+            <View style={{ flexDirection: "row" }}>
+              <TouchableOpacity
+                onPress={() => setEditDomainModalVisible(false)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#f1f5f9",
+                  alignItems: "center",
+                  marginRight: 8,
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={savingDomain}
+                onPress={handleSaveEditDomain}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: savingDomain ? "#a78bfa" : "#7c3aed",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#ffffff" }}>
+                  {savingDomain ? "Đang lưu..." : "Lưu thay đổi"}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </KeyboardAvoidingView>
       </Modal>

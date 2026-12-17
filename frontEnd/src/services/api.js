@@ -123,6 +123,8 @@ export const fetchAuditLogs = async () => apiClient.get("/admin/audit-logs");
 export const fetchEmailDomains = async () => apiClient.get("/admin/domains");
 export const createEmailDomain = async (data) =>
   safeRequest(() => apiClient.post("/admin/domains", data));
+export const updateEmailDomain = async (id, data) =>
+  safeRequest(() => apiClient.put(`/admin/domains/${id}`, data));
 export const setDefaultEmailDomain = async (id) =>
   safeRequest(() => apiClient.patch(`/admin/domains/${id}/set-default`));
 export const deleteEmailDomain = async (id) =>

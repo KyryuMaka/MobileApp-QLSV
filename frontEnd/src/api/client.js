@@ -65,7 +65,8 @@ export const getAuthToken = () => authToken;
 const apiClient = axios.create({
   baseURL: currentBaseUrl,
   headers: {
-    "Content-Type": "application/json",
+    "Content-Type": "application/json; charset=utf-8",
+    Accept: "application/json; charset=utf-8",
   },
   timeout: 12000,
 });

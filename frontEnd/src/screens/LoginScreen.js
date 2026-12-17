@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   Alert,
   KeyboardAvoidingView,
@@ -11,6 +10,7 @@ import {
   Modal,
   ActivityIndicator,
 } from "react-native";
+import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { getApiBaseUrl, setApiBaseUrl, checkBackendHealth } from "../api/client";

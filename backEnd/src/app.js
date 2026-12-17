@@ -12,9 +12,36 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
 
+// Chuẩn hóa mọi chuỗi Tiếng Việt đầu vào về Unicode NFC chuẩn (tránh lệch NFD trên iOS khi tìm kiếm MySQL)
+const normalizeUnicodeNFC = (val) => {
+  if (typeof val === "string") return val.normalize("NFC");
+  if (Array.isArray(val)) return val.map(normalizeUnicodeNFC);
+  if (val && typeof val === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = normalizeUnicodeNFC(v);
+    }
+    return out;
+  }
+  return val;
+};
+
 app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === "object") {
+    req.body = normalizeUnicodeNFC(req.body);
+  }
+  if (req.query && typeof req.query === "object") {
+    for (const key of Object.keys(req.query)) {
+      if (typeof req.query[key] === "string") {
+        req.query[key] = req.query[key].normalize("NFC");
+      }
+    }
+  }
+  next();
+});
 app.use(morgan("dev"));
 
 // Health check

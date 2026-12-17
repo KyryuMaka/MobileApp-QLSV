@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  TextInput,
   TouchableOpacity,
   RefreshControl,
   Modal,
@@ -12,6 +11,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import TextInput from "../components/AppTextInput";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import StudentCard from "../components/StudentCard";

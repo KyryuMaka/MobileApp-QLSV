@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   Alert,
   Modal,
-  TextInput,
   ScrollView,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import {
