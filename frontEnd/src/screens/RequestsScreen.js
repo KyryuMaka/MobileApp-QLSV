@@ -14,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   fetchRequests,
   createStudentRequest,
+  cancelStudentRequest,
   reviewStudentRequest,
   hasPermission,
 } from "../services/api";
@@ -25,12 +26,14 @@ const REQUEST_TYPES = [
   "Đơn xin bảo lưu học tập",
 ];
 
-export default function RequestsScreen() {
+export default function RequestsScreen({ navigation }) {
   const { user } = useAuth();
   const isStudent = user?.role === "student";
   const canReviewRequests = hasPermission(user?.role, "request.review");
 
   const [requests, setRequests] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // all | pending | approved | rejected
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedType, setSelectedType] = useState(REQUEST_TYPES[0]);
@@ -46,8 +49,28 @@ export default function RequestsScreen() {
   };
 
   useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("focus", loadRequests);
     loadRequests();
-  }, [user?.studentId, isStudent]);
+    return unsubscribe;
+  }, [navigation, user?.studentId, isStudent]);
+
+  const handleCancelRequest = (item) => {
+    Alert.alert("Hủy đơn học vụ", `Bạn muốn hủy "${item.type}" đang chờ duyệt?`, [
+      { text: "Không", style: "cancel" },
+      {
+        text: "Hủy đơn",
+        style: "destructive",
+        onPress: async () => {
+          const res = await cancelStudentRequest(item.id, user?.studentId);
+          if (!res.success) {
+            Alert.alert("Thông báo", res.message);
+            return;
+          }
+          loadRequests();
+        },
+      },
+    ]);
+  };
 
   const handleAction = (id, newStatus) => {
     Alert.alert(
@@ -58,7 +81,7 @@ export default function RequestsScreen() {
         {
           text: "Đồng ý",
           onPress: async () => {
-            await reviewStudentRequest(id, newStatus, user?.lecturerId);
+            await reviewStudentRequest(id, newStatus, user?.lecturerId, user?.id);
             loadRequests();
           },
         },
@@ -89,10 +112,85 @@ export default function RequestsScreen() {
     );
   }
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredRequests = requests.filter((r) => {
+    const matchStatus = statusFilter === "all" ? true : r.status === statusFilter;
+    const matchSearch =
+      !q ||
+      (r.type || "").toLowerCase().includes(q) ||
+      (r.studentName || "").toLowerCase().includes(q) ||
+      (r.studentCode || "").toLowerCase().includes(q) ||
+      (r.reason || "").toLowerCase().includes(q);
+    return matchStatus && matchSearch;
+  });
+
   return (
     <View className="flex-1 bg-slate-50">
+      {/* Tìm kiếm & Bộ lọc trạng thái đơn */}
+      <View
+        style={{
+          padding: 12,
+          backgroundColor: "#ffffff",
+          borderBottomWidth: 1,
+          borderBottomColor: "#e2e8f0",
+        }}
+      >
+        {!isStudent && (
+          <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#f1f5f9", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 }}>
+            <Ionicons name="search" size={16} color="#64748b" />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Tìm loại đơn, SV, MSSV, lý do..."
+              placeholderTextColor="#94a3b8"
+              style={{ flex: 1, marginLeft: 8, fontSize: 13, color: "#0f172a" }}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <Ionicons name="close-circle" size={16} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {[
+            { key: "all", label: `Tất cả (${requests.length})` },
+            { key: "pending", label: "Chờ duyệt" },
+            { key: "approved", label: "Đã duyệt" },
+            { key: "rejected", label: "Từ chối" },
+          ].map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => setStatusFilter(tab.key)}
+                style={{
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 9999,
+                  marginRight: 6,
+                  marginBottom: 4,
+                  backgroundColor: active ? "#2563eb" : "#f1f5f9",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "700",
+                    color: active ? "#ffffff" : "#475569",
+                  }}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       <FlatList
-        data={requests}
+        data={filteredRequests}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 14, paddingBottom: 90 }}
         ListEmptyComponent={
@@ -166,6 +264,25 @@ export default function RequestsScreen() {
                   <Text className="text-rose-600 text-xs font-bold">Từ chối</Text>
                 </TouchableOpacity>
               </View>
+            )}
+
+            {isStudent && item.status === "pending" && (
+              <TouchableOpacity
+                onPress={() => handleCancelRequest(item)}
+                style={{
+                  marginTop: 8,
+                  backgroundColor: "#fff1f2",
+                  borderWidth: 1,
+                  borderColor: "#fecdd3",
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: "700", color: "#e11d48" }}>
+                  Hủy đơn đang chờ duyệt
+                </Text>
+              </TouchableOpacity>
             )}
           </View>
         )}

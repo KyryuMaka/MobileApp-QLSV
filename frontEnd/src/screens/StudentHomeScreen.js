@@ -13,6 +13,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   fetchStudentById,
   fetchUnreadNotificationCount,
+  fetchWarnings,
   hasPermission,
 } from "../services/api";
 
@@ -24,6 +25,7 @@ export default function StudentHomeScreen({ navigation }) {
   const { user } = useAuth();
   const [student, setStudent] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [warningCount, setWarningCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -59,12 +61,15 @@ export default function StudentHomeScreen({ navigation }) {
 
   const loadProfile = async () => {
     try {
-      const [data, unread] = await Promise.all([
-        fetchStudentById(user?.studentId || user?.studentCode || "stu1"),
+      const targetStuId = user?.studentId || user?.studentCode || "stu1";
+      const [data, unread, warns] = await Promise.all([
+        fetchStudentById(targetStuId),
         fetchUnreadNotificationCount(user?.id),
+        fetchWarnings({ studentId: user?.studentId || "stu1" }),
       ]);
       setStudent(data);
       setUnreadCount(unread);
+      setWarningCount(warns.length);
     } catch (err) {
       console.error("Lỗi tải hồ sơ sinh viên:", err);
     } finally {
@@ -260,8 +265,12 @@ export default function StudentHomeScreen({ navigation }) {
             </View>
           </View>
 
-          {/* Tình trạng học phí */}
-          <View className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm mt-3 flex-row items-center justify-between">
+          {/* Tình trạng học phí (bấm để xem chi tiết học phí & học bổng) */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate("FinanceScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm mt-3 flex-row items-center justify-between"
+          >
             <View className="flex-1 pr-2">
               <Text className="text-[11px] text-slate-400 font-semibold uppercase">
                 Học phí học kỳ hiện tại
@@ -274,6 +283,9 @@ export default function StudentHomeScreen({ navigation }) {
                 {tuition?.tuitionStatus === "paid"
                   ? "Đã hoàn thành học phí"
                   : `Còn nợ ${tuition?.tuitionDebt?.toLocaleString("vi-VN")} đ`}
+              </Text>
+              <Text className="text-[11px] text-blue-600 font-semibold mt-1">
+                Chạm để xem chi tiết các kỳ & học bổng →
               </Text>
             </View>
             <View
@@ -289,7 +301,7 @@ export default function StudentHomeScreen({ navigation }) {
                 {tuition?.tuitionStatus === "paid" ? "Đủ điều kiện thi" : "Cần đóng phí"}
               </Text>
             </View>
-          </View>
+          </TouchableOpacity>
 
           {/* Danh mục tiện ích cá nhân */}
           <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mt-5 mb-2 ml-1">
@@ -396,6 +408,112 @@ export default function StudentHomeScreen({ navigation }) {
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mt-5 mb-2 ml-1">
+            Tài chính, Tốt nghiệp & Nghiên cứu
+          </Text>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("FinanceScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-amber-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="cash-outline" size={22} color="#d97706" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Học Phí & Học Bổng</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Xem lịch sử đóng học phí các kỳ & danh hiệu học bổng
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("ThesesScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-blue-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="school-outline" size={22} color="#2563eb" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Khóa Luận Tốt Nghiệp</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Theo dõi đề tài, GVHD, lịch bảo vệ & điểm hội đồng
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("InternshipScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-indigo-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="business-outline" size={22} color="#4f46e5" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Thực Tập Doanh Nghiệp (OJT)</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Xem nơi thực tập, mentor doanh nghiệp & điểm đánh giá
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("ResearchScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-cyan-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="bulb-outline" size={22} color="#0891b2" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Nghiên Cứu Khoa Học (NCKH)</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Trạng thái duyệt đề tài NCKH & kết quả giải thưởng
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("WarningScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-rose-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="alert-circle-outline" size={22} color="#e11d48" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Cảnh Báo Học Vụ</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Kiểm tra tình trạng cảnh báo GPA & nợ tín chỉ
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center">
+              {warningCount > 0 && (
+                <View className="bg-rose-500 px-2 py-0.5 rounded-full mr-2">
+                  <Text className="text-[10px] font-bold text-white">{warningCount}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+            </View>
           </TouchableOpacity>
 
           {canViewLecturers && (

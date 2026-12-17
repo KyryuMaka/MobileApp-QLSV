@@ -19,9 +19,11 @@ export default function StudentFormScreen({ route, navigation }) {
   const [form, setForm] = useState({
     studentCode: student.studentCode || "",
     fullName: student.fullName || "",
+    gender: student.gender || "Nam",
     dob: student.dob || "2004-01-01",
     email: student.email || "",
     phone: student.phone || "",
+    address: student.address || "",
     classId: student.classId || "cls1",
     status: student.status || "active",
   });
@@ -129,6 +131,41 @@ export default function StudentFormScreen({ route, navigation }) {
           })}
         </View>
 
+        {/* Giới tính */}
+        <View className="mb-3">
+          <Text className="text-xs font-semibold text-slate-600 mb-1.5">Giới tính</Text>
+          <View className="flex-row">
+            {["Nam", "Nữ", "Khác"].map((g) => {
+              const active = form.gender === g;
+              return (
+                <TouchableOpacity
+                  key={g}
+                  onPress={() => handleChange("gender", g)}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    marginRight: 8,
+                    borderWidth: 1,
+                    backgroundColor: active ? "#eff6ff" : "#ffffff",
+                    borderColor: active ? "#2563eb" : "#e2e8f0",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "700",
+                      color: active ? "#2563eb" : "#475569",
+                    }}
+                  >
+                    {g}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Ngày sinh */}
         <View className="mb-3">
           <Text className="text-xs font-semibold text-slate-600 mb-1">Ngày sinh</Text>
@@ -161,6 +198,17 @@ export default function StudentFormScreen({ route, navigation }) {
             keyboardType="phone-pad"
             value={form.phone}
             onChangeText={(t) => handleChange("phone", t)}
+            className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white"
+          />
+        </View>
+
+        {/* Địa chỉ */}
+        <View className="mb-3">
+          <Text className="text-xs font-semibold text-slate-600 mb-1">Địa chỉ thường trú</Text>
+          <TextInput
+            placeholder="VD: Quận Bình Thạnh, TP. Hồ Chí Minh"
+            value={form.address}
+            onChangeText={(t) => handleChange("address", t)}
             className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white"
           />
         </View>

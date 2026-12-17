@@ -29,7 +29,19 @@ const STATUS_OPTIONS = [
 const getStatusStyle = (status) =>
   STATUS_OPTIONS.find((s) => s.key === status) || STATUS_OPTIONS[0];
 
-export default function AttendanceScreen() {
+const pad2 = (n) => String(n).padStart(2, "0");
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+const shiftISODate = (iso, deltaDays) => {
+  const [y, m, d] = (iso || todayISO()).split("-").map(Number);
+  if (!y || !m || !d) return todayISO();
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+};
+
+export default function AttendanceScreen({ navigation }) {
   const { user } = useAuth();
   const isStudent = user?.role === "student";
   const canManageAttendance = hasPermission(user?.role, "attendance.manage");
@@ -45,32 +57,29 @@ export default function AttendanceScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    let mounted = true;
-    const init = async () => {
-      setLoading(true);
-      try {
-        if (isStudent) {
-          const summary = await fetchStudentAttendanceSummary(user?.studentId || "stu1");
-          if (mounted) setStudentSummary(summary);
-        } else {
-          const tt = await fetchTimetable(
-            user?.role === "lecturer" ? { lecturerId: user?.lecturerId } : {}
-          );
-          if (mounted) {
-            setSlots(tt);
-            if (tt.length > 0) setSelectedSlotId(tt[0].id);
-          }
-        }
-      } finally {
-        if (mounted) setLoading(false);
+  const initLoad = async () => {
+    setLoading(true);
+    try {
+      if (isStudent) {
+        const summary = await fetchStudentAttendanceSummary(user?.studentId || "stu1");
+        setStudentSummary(summary);
+      } else {
+        const tt = await fetchTimetable(
+          user?.role === "lecturer" ? { lecturerId: user?.lecturerId } : {}
+        );
+        setSlots(tt);
+        setSelectedSlotId((prev) => prev || tt[0]?.id || null);
       }
-    };
-    init();
-    return () => {
-      mounted = false;
-    };
-  }, [isStudent, user?.studentId, user?.lecturerId, user?.role]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("focus", initLoad);
+    initLoad();
+    return unsubscribe;
+  }, [navigation, isStudent, user?.studentId, user?.lecturerId, user?.role]);
 
   useEffect(() => {
     if (isStudent || !selectedSlotId) return;
@@ -91,6 +100,16 @@ export default function AttendanceScreen() {
     );
   };
 
+  const handleSetNote = (studentId, note) => {
+    setRoster((prev) =>
+      prev.map((row) => (row.studentId === studentId ? { ...row, note } : row))
+    );
+  };
+
+  const handleMarkAllPresent = () => {
+    setRoster((prev) => prev.map((row) => ({ ...row, status: "present" })));
+  };
+
   const handleSaveSession = async () => {
     if (!selectedSlotId) return;
     setSaving(true);
@@ -99,7 +118,8 @@ export default function AttendanceScreen() {
         timetableId: selectedSlotId,
         sessionDate,
         records: roster,
-        lecturerId: user?.lecturerId || "lec1",
+        lecturerId: user?.lecturerId || null,
+        recordedByUserId: user?.id || null,
       });
       Alert.alert("Thành công", `Đã lưu bảng điểm danh ngày ${sessionDate}!`);
     } finally {
@@ -296,27 +316,65 @@ export default function AttendanceScreen() {
           })}
         </ScrollView>
 
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
           <Text style={{ fontSize: 12, fontWeight: "700", color: "#334155" }}>
-            Ngày buổi học (YYYY-MM-DD):
+            Ngày buổi học:
           </Text>
-          <TextInput
-            value={sessionDate}
-            onChangeText={setSessionDate}
-            placeholder="2026-12-14"
-            style={{
-              borderWidth: 1,
-              borderColor: "#cbd5e1",
-              borderRadius: 10,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              fontSize: 13,
-              fontWeight: "700",
-              color: "#1e293b",
-              minWidth: 120,
-              textAlign: "center",
-            }}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <TouchableOpacity
+              onPress={() => setSessionDate((d) => shiftISODate(d, -1))}
+              style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center", marginRight: 6 }}
+            >
+              <Ionicons name="chevron-back" size={16} color="#334155" />
+            </TouchableOpacity>
+            <TextInput
+              value={sessionDate}
+              onChangeText={setSessionDate}
+              placeholder="2026-12-14"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                fontSize: 13,
+                fontWeight: "700",
+                color: "#1e293b",
+                minWidth: 112,
+                textAlign: "center",
+              }}
+            />
+            <TouchableOpacity
+              onPress={() => setSessionDate((d) => shiftISODate(d, 1))}
+              style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center", marginLeft: 6 }}
+            >
+              <Ionicons name="chevron-forward" size={16} color="#334155" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flexDirection: "row" }}>
+            <TouchableOpacity
+              onPress={() => setSessionDate(todayISO())}
+              style={{ backgroundColor: "#eff6ff", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, marginRight: 6 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#2563eb" }}>Hôm nay</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setSessionDate("2026-12-14")}
+              style={{ backgroundColor: "#f1f5f9", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#475569" }}>14/12/2026</Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleMarkAllPresent}
+            style={{ backgroundColor: "#ecfdf5", borderWidth: 1, borderColor: "#a7f3d0", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: "700", color: "#047857" }}>Tất cả Có mặt</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -378,6 +436,24 @@ export default function AttendanceScreen() {
                 );
               })}
             </View>
+
+            <TextInput
+              value={item.note || ""}
+              onChangeText={(txt) => handleSetNote(item.studentId, txt)}
+              placeholder="Ghi chú (VD: Trễ 10 phút, nghỉ có phép...)"
+              placeholderTextColor="#94a3b8"
+              style={{
+                marginTop: 8,
+                borderWidth: 1,
+                borderColor: "#e2e8f0",
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                fontSize: 12,
+                color: "#334155",
+                backgroundColor: "#f8fafc",
+              }}
+            />
           </View>
         )}
       />

@@ -6,11 +6,24 @@ import {
   Pressable,
   TouchableOpacity,
   Modal,
+  TextInput,
+  ScrollView,
+  Alert,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { fetchTimetable } from "../services/api";
+import {
+  fetchTimetable,
+  fetchClasses,
+  fetchSubjects,
+  fetchLecturers,
+  fetchSemesters,
+  createTimetableSlot,
+  updateTimetableSlot,
+  deleteTimetableSlot,
+  hasPermission,
+} from "../services/api";
 
 const WEEKDAY_HEADERS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const YEAR_OPTIONS = [2024, 2025, 2026, 2027, 2028];
@@ -67,8 +80,9 @@ const buildMonthCalendarCells = (year, month) => {
   return cells;
 };
 
-export default function ScheduleScreen() {
+export default function ScheduleScreen({ navigation }) {
   const { user } = useAuth();
+  const isAdminSide = user?.role === "admin" || user?.role === "super_admin";
   const today = useMemo(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -77,33 +91,127 @@ export default function ScheduleScreen() {
   const [viewMode, setViewMode] = useState("week"); // "week" | "month"
   const [selectedDate, setSelectedDate] = useState(today);
   const [allSchedules, setAllSchedules] = useState([]);
+  const [filterClassId, setFilterClassId] = useState("all");
   const [loading, setLoading] = useState(true);
 
   // Modal chọn nhanh Tháng & Năm
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
 
+  // Modal Xếp / Sửa lịch học (Admin / Super Admin)
+  const canManageSchedule = hasPermission(user?.role, "student.create");
+  const [formVisible, setFormVisible] = useState(false);
+  const [editingSlot, setEditingSlot] = useState(null);
+  const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [lecturers, setLecturers] = useState([]);
+  const [semesters, setSemesters] = useState([]);
+  const [newClassId, setNewClassId] = useState("");
+  const [newSubjectId, setNewSubjectId] = useState("");
+  const [newLecturerId, setNewLecturerId] = useState("");
+  const [newSemesterId, setNewSemesterId] = useState("");
+  const [newDayOfWeek, setNewDayOfWeek] = useState(2);
+  const [newStartTime, setNewStartTime] = useState("07:30");
+  const [newEndTime, setNewEndTime] = useState("11:00");
+  const [newRoom, setNewRoom] = useState("A2-301");
+  const [newType, setNewType] = useState("offline");
+
   const studentId = user?.role === "student" ? user?.studentId || "stu1" : null;
   const lecturerId = user?.role === "lecturer" ? user?.lecturerId : null;
 
+  const loadAllSchedules = async () => {
+    setLoading(true);
+    try {
+      const [data, clsList] = await Promise.all([
+        fetchTimetable({
+          studentId,
+          lecturerId,
+          classId: isAdminSide && filterClassId !== "all" ? filterClassId : null,
+        }),
+        isAdminSide ? fetchClasses() : Promise.resolve([]),
+      ]);
+      setAllSchedules(data);
+      if (isAdminSide) setClasses(clsList);
+    } catch (err) {
+      console.error("Lỗi tải thời khóa biểu:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    let isMounted = true;
-    const loadAllSchedules = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchTimetable({ studentId, lecturerId });
-        if (isMounted) setAllSchedules(data);
-      } catch (err) {
-        console.error("Lỗi tải thời khóa biểu:", err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
+    const unsubscribe = navigation?.addListener?.("focus", loadAllSchedules);
     loadAllSchedules();
-    return () => {
-      isMounted = false;
+    return unsubscribe;
+  }, [navigation, studentId, lecturerId, filterClassId, isAdminSide]);
+
+  const openFormModal = async (slot = null) => {
+    const [clsList, subList, lecList, semList] = await Promise.all([
+      fetchClasses(),
+      fetchSubjects(),
+      fetchLecturers(),
+      fetchSemesters(),
+    ]);
+    setClasses(clsList);
+    setSubjects(subList);
+    setLecturers(lecList);
+    setSemesters(semList);
+    setEditingSlot(slot);
+    setNewClassId(slot?.classId || clsList[0]?.id || "");
+    setNewSubjectId(slot?.subjectId || subList[0]?.id || "");
+    setNewLecturerId(slot?.lecturerId || lecList[0]?.id || "");
+    const curSem = semList.find((s) => s.isCurrent) || semList[0];
+    setNewSemesterId(slot?.semesterId || curSem?.id || "sem1");
+    setNewDayOfWeek(slot?.dayOfWeek || toTimetableDay(selectedDate));
+    setNewStartTime(slot?.startTime || "07:30");
+    setNewEndTime(slot?.endTime || "11:00");
+    setNewRoom(slot?.room || "A2-301");
+    setNewType(slot?.type || "offline");
+    setFormVisible(true);
+  };
+
+  const handleSaveSlot = async () => {
+    if (!newClassId || !newSubjectId || !newLecturerId) {
+      Alert.alert("Thiếu thông tin", "Vui lòng chọn lớp, môn học và giảng viên.");
+      return;
+    }
+    const payload = {
+      classId: newClassId,
+      subjectId: newSubjectId,
+      lecturerId: newLecturerId,
+      semesterId: newSemesterId,
+      dayOfWeek: newDayOfWeek,
+      startTime: newStartTime,
+      endTime: newEndTime,
+      room: newRoom,
+      type: newType,
     };
-  }, [studentId, lecturerId]);
+    if (editingSlot) {
+      await updateTimetableSlot(editingSlot.id, payload);
+    } else {
+      await createTimetableSlot(payload);
+    }
+    setFormVisible(false);
+    loadAllSchedules();
+  };
+
+  const handleDeleteSlot = (slot) => {
+    Alert.alert(
+      "Xác nhận xóa buổi học",
+      `Xóa tiết ${slot.subjectName} (${slot.classGroup} - ${slot.time}) khỏi thời khóa biểu?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Xóa",
+          style: "destructive",
+          onPress: async () => {
+            await deleteTimetableSlot(slot.id);
+            loadAllSchedules();
+          },
+        },
+      ]
+    );
+  };
 
   const selectedYear = selectedDate.getFullYear();
   const selectedMonth = selectedDate.getMonth() + 1;
@@ -257,6 +365,32 @@ export default function ScheduleScreen() {
             <Text style={{ fontSize: 12, fontWeight: "700", color: "#2563eb" }}>Hôm nay</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Bộ lọc theo Lớp dành cho Admin / Super Admin */}
+        {isAdminSide && classes.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+            {[{ id: "all", className: "Tất cả lớp" }, ...classes].map((cls) => {
+              const active = filterClassId === cls.id;
+              return (
+                <TouchableOpacity
+                  key={cls.id}
+                  onPress={() => setFilterClassId(cls.id)}
+                  style={{
+                    paddingHorizontal: 11,
+                    paddingVertical: 5,
+                    borderRadius: 10,
+                    marginRight: 6,
+                    backgroundColor: active ? "#0f172a" : "#f1f5f9",
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#ffffff" : "#475569" }}>
+                    {cls.className}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {/* Hàng 2: Chuyển chế độ Tuần / Tháng + Điều hướng Tuần */}
         <View
@@ -525,7 +659,7 @@ export default function ScheduleScreen() {
         <FlatList
           data={daySchedules}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 96 }}
           ListEmptyComponent={
             <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 56 }}>
               <View
@@ -623,6 +757,25 @@ export default function ScheduleScreen() {
                   {item.lecturer}
                 </Text>
               </View>
+
+              {canManageSchedule && (
+                <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 10 }}>
+                  <TouchableOpacity
+                    onPress={() => openFormModal(item)}
+                    style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#eff6ff", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, marginRight: 8 }}
+                  >
+                    <Ionicons name="create-outline" size={14} color="#2563eb" />
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: "#2563eb", marginLeft: 4 }}>Sửa</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => handleDeleteSlot(item)}
+                    style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#fff1f2", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 }}
+                  >
+                    <Ionicons name="trash-outline" size={14} color="#e11d48" />
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: "#e11d48", marginLeft: 4 }}>Xóa</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           )}
         />
@@ -741,6 +894,216 @@ export default function ScheduleScreen() {
             </TouchableOpacity>
           </TouchableOpacity>
         </TouchableOpacity>
+      </Modal>
+
+      {/* Nút Xếp lịch học cho Admin / Super Admin */}
+      {canManageSchedule && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => openFormModal(null)}
+          style={{
+            position: "absolute",
+            bottom: 24,
+            right: 20,
+            backgroundColor: "#0d9488",
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            borderRadius: 9999,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          <Ionicons name="add" size={20} color="#ffffff" />
+          <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 12, marginLeft: 4 }}>
+            Xếp lịch học
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Modal Xếp / Sửa Lịch Học */}
+      <Modal
+        visible={formVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFormVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "86%" }}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 12 }}>
+                {editingSlot ? "Chỉnh Sửa Buổi Học" : "Xếp Buổi Học Mới Vào Thời Khóa Biểu"}
+              </Text>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Học kỳ</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 10 }}>
+                {semesters.map((s) => {
+                  const active = newSemesterId === s.id;
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      onPress={() => setNewSemesterId(s.id)}
+                      style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, marginRight: 6, marginBottom: 6, backgroundColor: active ? "#0f172a" : "#f1f5f9" }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#ffffff" : "#334155" }}>
+                        {s.code}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Lớp học</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 10 }}>
+                {classes.map((c) => {
+                  const active = newClassId === c.id;
+                  return (
+                    <TouchableOpacity
+                      key={c.id}
+                      onPress={() => setNewClassId(c.id)}
+                      style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, marginRight: 6, marginBottom: 6, backgroundColor: active ? "#0d9488" : "#f1f5f9" }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#ffffff" : "#334155" }}>
+                        {c.className}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Môn học</Text>
+              <ScrollView style={{ maxHeight: 120, marginBottom: 10 }}>
+                {subjects.map((sub) => {
+                  const active = newSubjectId === sub.id;
+                  return (
+                    <TouchableOpacity
+                      key={sub.id}
+                      onPress={() => setNewSubjectId(sub.id)}
+                      style={{
+                        padding: 9,
+                        borderRadius: 10,
+                        marginBottom: 5,
+                        borderWidth: 1,
+                        borderColor: active ? "#0d9488" : "#e2e8f0",
+                        backgroundColor: active ? "#f0fdfa" : "#ffffff",
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#0f766e" : "#1e293b" }}>
+                        {sub.subjectCode} - {sub.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Giảng viên giảng dạy</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 10 }}>
+                {lecturers.map((l) => {
+                  const active = newLecturerId === l.id;
+                  return (
+                    <TouchableOpacity
+                      key={l.id}
+                      onPress={() => setNewLecturerId(l.id)}
+                      style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, marginRight: 6, marginBottom: 6, backgroundColor: active ? "#2563eb" : "#f1f5f9" }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#ffffff" : "#334155" }}>
+                        {l.displayName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Thứ trong tuần</Text>
+              <View style={{ flexDirection: "row", marginBottom: 10 }}>
+                {[2, 3, 4, 5, 6, 7, 8].map((d, idx) => {
+                  const active = newDayOfWeek === d;
+                  return (
+                    <TouchableOpacity
+                      key={d}
+                      onPress={() => setNewDayOfWeek(d)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 8,
+                        marginRight: idx < 6 ? 4 : 0,
+                        alignItems: "center",
+                        backgroundColor: active ? "#0d9488" : "#f1f5f9",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#ffffff" : "#475569" }}>
+                        {WEEKDAY_HEADERS[idx]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={{ flexDirection: "row", marginBottom: 10 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Giờ bắt đầu</Text>
+                  <TextInput value={newStartTime} onChangeText={setNewStartTime} style={{ borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 12, padding: 10, fontSize: 14 }} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Giờ kết thúc</Text>
+                  <TextInput value={newEndTime} onChangeText={setNewEndTime} style={{ borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 12, padding: 10, fontSize: 14 }} />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "row", marginBottom: 16 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Phòng / Link</Text>
+                  <TextInput value={newRoom} onChangeText={setNewRoom} style={{ borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 12, padding: 10, fontSize: 14 }} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>Hình thức</Text>
+                  <View style={{ flexDirection: "row" }}>
+                    {[
+                      { key: "offline", label: "Trực tiếp" },
+                      { key: "online", label: "Online" },
+                    ].map((t) => {
+                      const active = newType === t.key;
+                      return (
+                        <TouchableOpacity
+                          key={t.key}
+                          onPress={() => setNewType(t.key)}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 11,
+                            borderRadius: 10,
+                            marginRight: t.key === "offline" ? 4 : 0,
+                            alignItems: "center",
+                            backgroundColor: active ? "#2563eb" : "#f1f5f9",
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#ffffff" : "#475569" }}>
+                            {t.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: "row" }}>
+                <TouchableOpacity
+                  onPress={() => setFormVisible(false)}
+                  style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#f1f5f9", alignItems: "center", marginRight: 8 }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleSaveSlot}
+                  style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#0d9488", alignItems: "center" }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#ffffff" }}>
+                    {editingSlot ? "Lưu thay đổi" : "Lưu buổi học"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </View>
   );

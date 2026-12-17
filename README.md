@@ -1,6 +1,6 @@
 # MobileApp-QLSV — Ứng dụng Quản lý Sinh viên & Học vụ Khoa CNTT
 
-Ứng dụng di động đa nền tảng (Android / iOS / Web) phục vụ quản lý sinh viên, học vụ, giảng viên và điều phối nghiệp vụ cấp Khoa, xây dựng bằng **Expo / React Native** với kiến trúc phân quyền động (**RBAC**) và **25 bảng dữ liệu chuẩn quan hệ** sẵn sàng chuyển đổi lên SQL & Backend.
+Ứng dụng di động đa nền tảng (Android / iOS / Web) phục vụ quản lý sinh viên, học vụ, giảng viên và điều phối nghiệp vụ cấp Khoa, xây dựng bằng **Expo / React Native** với kiến trúc phân quyền động (**RBAC**) và **26 bảng dữ liệu chuẩn quan hệ** sẵn sàng chuyển đổi lên SQL & Backend.
 
 ---
 
@@ -13,7 +13,7 @@
 - **Tiện ích:** Sinh mã vạch **Code 39** thuần JS cho Thẻ Sinh Viên Điện Tử (`src/utils/code39.js`), `axios` (`src/api/client.js`)
 
 ### Backend (`backEnd/`)
-- Thư mục `backEnd/` đang chuẩn bị triển khai REST API & cơ sở dữ liệu SQL ánh xạ trực tiếp từ 25 bảng dữ liệu trong `frontEnd/src/data/tables/`.
+- Thư mục `backEnd/` đang chuẩn bị triển khai REST API & cơ sở dữ liệu SQL ánh xạ trực tiếp từ 26 bảng dữ liệu trong `frontEnd/src/data/tables/`.
 
 ---
 
@@ -23,42 +23,48 @@ Hệ thống áp dụng phân quyền theo vai trò (**RBAC**) gồm **15 quyề
 
 | Vai trò (`role`) | Tên đăng nhập | Mật khẩu | Phạm vi chính |
 |---|---|---|---|
-| **Super Admin (IT)** (`super_admin`) | `superadmin` | `123` | Toàn quyền nghiệp vụ như Admin + Quản trị tài khoản (tạo mới, đổi vai trò, khóa/mở khóa, reset mật khẩu), bật/tắt Ma trận quyền RBAC, xem Nhật ký IT (`audit_logs`). |
-| **Ban Chủ Nhiệm / Admin** (`admin`) | `admin` | `123` | Toàn quyền nghiệp vụ Khoa: CRUD sinh viên & giảng viên, nhập điểm, điểm danh, duyệt đơn, gửi cảnh báo/nhắc nợ, xem báo cáo phân tích. |
-| **Giảng viên / CVHT** (`lecturer`) | `gv_ha` | `123` | Xem sinh viên lớp cố vấn / toàn Khoa, lịch giảng dạy, điểm danh buổi học, nhập điểm, duyệt đơn, theo dõi KLTN / OJT / NCKH hướng dẫn. |
-| **Sinh viên** (`student`) | `SV001`, `SV002` | `123` | Trang chủ học vụ (GPA, ĐRL, học phí), Thẻ SV điện tử có mã vạch, Thời khóa biểu tuần/tháng/năm, Lịch thi, Chuyên cần, Gửi đơn từ, Đăng ký & điểm danh sự kiện, Hộp thư thông báo. |
+| **Super Admin (IT)** (`super_admin`) | `superadmin` | `123` | Toàn quyền nghiệp vụ như Admin + Quản trị tài khoản (tạo mới, tìm kiếm/lọc, đổi vai trò, khóa/mở khóa, reset mật khẩu, xóa), bật/tắt Ma trận quyền RBAC, xem Nhật ký IT (`audit_logs`). |
+| **Ban Chủ Nhiệm / Admin** (`admin`) | `admin` | `123` | Toàn quyền nghiệp vụ Khoa: CRUD Danh mục (Học kỳ/Ngành/Môn), Lớp & CVHT, Sinh viên, Giảng viên, TKB, Lịch thi, Điểm danh, Điểm/Chuẩn đầu ra, KLTN/OJT/NCKH, Đơn từ, Cảnh báo, Học phí/Học bổng, Sự kiện, Báo cáo phân tích. |
+| **Giảng viên / CVHT** (`lecturer`) | `gv_ha` | `123` | Xem sinh viên lớp cố vấn / toàn Khoa, lịch giảng dạy, điểm danh buổi học (kèm ghi chú), nhập/xóa điểm & cập nhật chuẩn đầu ra, duyệt đơn, quản lý KLTN / OJT / NCKH, gửi cảnh báo/thông báo. |
+| **Sinh viên** (`student`) | `SV001`, `SV002` | `123` | Trang chủ học vụ (GPA, ĐRL, học phí), Thẻ SV điện tử mã vạch, Thời khóa biểu tuần/tháng/năm, Lịch thi, Chuyên cần, Bảng điểm & Chuẩn đầu ra, Gửi/Hủy đơn từ, Đăng ký & điểm danh sự kiện, Tra cứu Học phí/Học bổng, KLTN, OJT, NCKH, Cảnh báo học vụ, Hộp thư thông báo. |
 
 ---
 
-## 3. Tính năng chính (23 màn hình)
+## 3. Tính năng chính (24 màn hình — Full CRUD)
 
-- **Quản lý Sinh viên & Giảng viên:**
-  - Danh sách sinh viên (tìm kiếm, lọc trạng thái, lọc theo lớp/CVHT, nhấn giữ thao tác nhanh), Hồ sơ chi tiết (Bảng điểm + nhập/sửa điểm, Thông tin liên hệ + mã vạch, Chuẩn đầu ra), Form thêm/sửa sinh viên.
-  - Danh sách Giảng viên Khoa (lọc theo học vị/CVHT, thống kê khối lượng giảng dạy & hướng dẫn, gọi/email trực tiếp, tách bạch quyền `lecturer.view` với `lecturer.create` / `edit` / `delete`).
-  - Quản lý Lớp sinh hoạt & Cố vấn học tập (`ClassManagementScreen`).
+- **Quản lý Danh mục Đào tạo, Lớp, Sinh viên & Giảng viên:**
+  - **Danh mục Đào tạo (`MasterDataScreen`):** Full CRUD **Học kỳ** (kèm đặt học kỳ hiện tại), **Chuyên ngành** và **Môn học**.
+  - **Lớp Sinh Hoạt & CVHT (`ClassManagementScreen`):** Tìm kiếm, Tạo / Sửa / Xóa lớp và Phân công / Đổi Cố vấn học tập.
+  - **Sinh viên (`StudentListScreen`, `StudentDetailScreen`, `StudentFormScreen`):** Tìm kiếm, lọc trạng thái/lớp/CVHT, hồ sơ đầy đủ (giới tính, ngày sinh, địa chỉ, liên hệ, mã vạch), Nhập/Sửa/Xóa điểm học phần, Cập nhật trạng thái & chi tiết chứng chỉ **Chuẩn Đầu Ra**.
+  - **Giảng viên Khoa (`LecturerListScreen`):** Tìm kiếm, lọc học vị/CVHT, thống kê khối lượng giảng dạy & hướng dẫn, gọi/email, tách bạch quyền `lecturer.view` với `create`/`edit`/`delete`.
 - **Học vụ cốt lõi:**
-  - **Thời khóa biểu (`ScheduleScreen`):** Xem theo **Tuần** hoặc **Lưới Tháng**, chọn nhanh **Tháng / Năm**, tự động lọc theo khoảng ngày áp dụng của học kỳ và đánh dấu chấm xanh ngày có tiết học.
-  - **Điểm danh & Chuyên cần (`AttendanceScreen`):** Giảng viên chấm `Có mặt / Trễ / Vắng` cho cả lớp theo ngày; sinh viên theo dõi tỉ lệ chuyên cần & cảnh báo vắng > 20%.
-  - **Lịch thi Học kỳ (`ExamScheduleScreen`):** Lọc theo học kỳ và kỳ thi (Giữa kỳ / Cuối kỳ).
+  - **Thời khóa biểu (`ScheduleScreen`):** Xem theo **Tuần** / **Tháng**, chọn nhanh **Tháng / Năm**, lọc theo Lớp (Admin), **Xếp / Sửa / Xóa buổi học** theo học kỳ.
+  - **Điểm danh & Chuyên cần (`AttendanceScreen`):** Chấm `Có mặt / Trễ / Vắng` kèm ghi chú từng SV, chọn nhanh ngày & nút *Tất cả Có mặt*; sinh viên theo dõi tỉ lệ chuyên cần & cảnh báo vắng > 20%.
+  - **Lịch thi Học kỳ (`ExamScheduleScreen`):** Tìm kiếm, lọc học kỳ / lớp / giữa kỳ-cuối kỳ, **Tạo / Sửa / Xóa lịch thi**.
   - **Thẻ Sinh Viên Điện Tử (`StudentIdCardScreen`):** Fit cố định trên màn hình, sinh mã vạch Code 39 từ MSSV.
-- **Nghiệp vụ Khoa & Tương tác:**
-  - **Báo cáo & Phân tích (`AnalyticsDashboardScreen`):** Mặc định tổng hợp 1 tháng tính đến hôm nay, tùy chỉnh khoảng ngày linh động (GPA, ĐRL, học phí, chuyên cần, OJT, cảnh báo).
-  - **Hộp thư Thông báo (`NotificationsScreen`):** Gửi thông báo toàn Khoa hoặc cá nhân; tự động đẩy thông báo khi duyệt đơn, gửi cảnh báo học vụ hoặc nhắc nợ học phí.
-  - **Khóa luận (KLTN)**, **Thực tập (OJT)**, **Nghiên cứu khoa học (NCKH)**, **Đơn từ học vụ** (SV tạo đơn – Khoa duyệt), **Cảnh báo học vụ**, **Học phí & Học bổng**, **Sự kiện & Điểm rèn luyện**.
+- **Nghiệp vụ Khoa & Tương tác (Full CRUD + Tìm kiếm + Chế độ xem Sinh viên):**
+  - **Báo cáo & Phân tích (`AnalyticsDashboardScreen`):** Mặc định 1 tháng tính đến hôm nay, chọn khoảng ngày linh động (GPA, ĐRL, học phí, chuyên cần, OJT, cảnh báo, khảo sát cựu SV từ bảng `alumniSurveys`).
+  - **Hộp thư Thông báo (`NotificationsScreen`):** Gửi thông báo toàn Khoa/cá nhân, xóa thông báo; tự động đẩy thông báo kèm đúng tên người gửi khi duyệt đơn, cảnh báo, nhắc nợ, thu học phí, cấp học bổng hoặc tạo sự kiện.
+  - **Khóa luận (KLTN)**, **Thực tập (OJT)**, **NCKH**: Tìm kiếm, lọc trạng thái/GVHD, Thêm / Sửa / Xóa, Chấm điểm / Nghiệm thu giải thưởng; Sinh viên xem trực tiếp đề tài của mình.
+  - **Đơn từ học vụ (`RequestsScreen`):** Lọc trạng thái, tìm kiếm, SV tạo đơn & hủy đơn chờ duyệt, Khoa/GV/IT duyệt hoặc từ chối.
+  - **Cảnh báo học vụ (`WarningScreen`):** Lọc học kỳ & mức cảnh báo, rà soát tự động GPA < 2.0, Thêm / Sửa / Gỡ cảnh báo & gửi thông báo.
+  - **Học phí & Học bổng (`FinanceScreen`):** Lọc học kỳ & tìm kiếm, tạo khoản thu học phí, nhắc nợ, thu học phí **từng phần hoặc đóng đủ**, cấp & thu hồi học bổng.
+  - **Sự kiện & Điểm rèn luyện (`EventsScreen`):** Tìm kiếm, Tạo / Sửa / Xóa sự kiện, SV đăng ký & tự điểm danh, Khoa/GV điểm danh danh sách đăng ký và **điểm danh trực tiếp (Walk-in)**.
 - **Tài khoản & UX:**
-  - Màn hình **Thông Tin (`ProfileScreen`)** riêng cho mọi vai trò: xem hồ sơ chi tiết, danh sách quyền đang được cấp, **Đổi mật khẩu**, **Cập nhật Email & SĐT**, và **Đăng xuất**.
-  - **Sticky Collapsible Header** mượt mà khi cuộn tại Trang Chủ Sinh viên, Nghiệp Vụ Khoa và Thông Tin.
+  - **Quản trị IT & Phân quyền (`RoleManagementScreen`):** Tìm kiếm/lọc tài khoản, Tạo / Đổi vai trò / Khóa / Reset MK / Xóa tài khoản, Ma trận RBAC động (cập nhật tức thì lên `FacultyHubScreen`), Nhật ký IT (`audit_logs`).
+  - **Thông Tin (`ProfileScreen`):** Xem hồ sơ chi tiết, danh sách quyền đang được cấp, **Đổi mật khẩu**, **Cập nhật Email & SĐT**, và **Đăng xuất**.
+  - **Sticky Collapsible Header** mượt mà tại Trang Chủ Sinh viên, Nghiệp Vụ Khoa và Thông Tin.
 
 ---
 
-## 4. Kiến trúc dữ liệu (25 bảng chuẩn quan hệ)
+## 4. Kiến trúc dữ liệu (26 bảng chuẩn quan hệ)
 
 Toàn bộ dữ liệu tĩnh được tổ chức theo nguyên tắc **1 file = 1 table** tại `frontEnd/src/data/tables/` với khóa chính (`id` / `key`) và khóa ngoại (`FK`) đầy đủ, kết nối qua tầng service `frontEnd/src/services/api.js`:
 
 - **Hệ thống & Phân quyền (4 bảng):** `users`, `permissions`, `rolePermissions`, `auditLogs`
 - **Danh mục nền (5 bảng):** `majors`, `semesters`, `lecturers`, `classes`, `subjects`
 - **Hồ sơ & Học tập (6 bảng):** `students`, `grades`, `timetables`, `attendances`, `exams`, `graduationStandards`
-- **Nghiệp vụ Khoa & Tương tác (10 bảng):** `academicWarnings`, `studentRequests`, `theses`, `internships`, `scientificResearch`, `tuitions`, `scholarships`, `events`, `eventRegistrations`, `notifications`
+- **Nghiệp vụ Khoa & Tương tác (11 bảng):** `academicWarnings`, `studentRequests`, `theses`, `internships`, `scientificResearch`, `tuitions`, `scholarships`, `events`, `eventRegistrations`, `notifications`, `alumniSurveys`
 
 ---
 
@@ -77,9 +83,9 @@ MobileApp-QLSV/
         ├── components/         # BarcodeView, MetricCard, StudentCard
         ├── context/            # AuthContext
         ├── data/
-        │   └── tables/         # 25 file bảng dữ liệu chuẩn quan hệ + index.js
+        │   └── tables/         # 26 file bảng dữ liệu chuẩn quan hệ + index.js
         ├── navigation/         # AppNavigator (phân luồng theo role)
-        ├── screens/            # 23 màn hình giao diện
+        ├── screens/            # 24 màn hình giao diện
         ├── services/
         │   └── api.js          # Tầng truy vấn JOIN & CRUD (dễ chuyển sang REST API)
         └── utils/
@@ -120,6 +126,6 @@ npm run web       # Chạy trên trình duyệt Web
 
 ## 7. Lộ trình giai đoạn tiếp theo (Backend & SQL)
 
-1. Khởi tạo script `schema.sql` và `seed.sql` ánh xạ 1-1 từ 25 bảng trong `frontEnd/src/data/tables/`.
+1. Khởi tạo script `schema.sql` và `seed.sql` ánh xạ 1-1 từ 26 bảng trong `frontEnd/src/data/tables/`.
 2. Xây dựng REST API (`backEnd/`) với xác thực **JWT**, mã hóa mật khẩu (`bcrypt`) và middleware kiểm tra quyền RBAC.
-3. Chuyển các hàm trong `frontEnd/src/services/api.js` sang gọi API thật qua `frontEnd/src/api/client.js` (không cần thay đổi giao diện 23 màn hình).
+3. Chuyển các hàm trong `frontEnd/src/services/api.js` sang gọi API thật qua `frontEnd/src/api/client.js` (không cần thay đổi giao diện 24 màn hình).

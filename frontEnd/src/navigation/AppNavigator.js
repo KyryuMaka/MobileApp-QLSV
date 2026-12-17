@@ -31,6 +31,7 @@ import RequestsScreen from "../screens/RequestsScreen";
 import EventsScreen from "../screens/EventsScreen";
 import FinanceScreen from "../screens/FinanceScreen";
 import ResearchScreen from "../screens/ResearchScreen";
+import MasterDataScreen from "../screens/MasterDataScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -77,6 +78,11 @@ function StudentPortalStack() {
       <Stack.Screen name="NotificationsScreen" component={NotificationsScreen} options={{ title: "Hộp Thư Thông Báo" }} />
       <Stack.Screen name="AttendanceScreen" component={AttendanceScreen} options={{ title: "Chuyên Cần & Điểm Danh" }} />
       <Stack.Screen name="ExamScheduleScreen" component={ExamScheduleScreen} options={{ title: "Lịch Thi Học Kỳ" }} />
+      <Stack.Screen name="FinanceScreen" component={FinanceScreen} options={{ title: "Học Phí & Học Bổng Của Tôi" }} />
+      <Stack.Screen name="ThesesScreen" component={ThesisScreen} options={{ title: "Khóa Luận Tốt Nghiệp" }} />
+      <Stack.Screen name="InternshipScreen" component={InternshipScreen} options={{ title: "Thực Tập Doanh Nghiệp (OJT)" }} />
+      <Stack.Screen name="ResearchScreen" component={ResearchScreen} options={{ title: "Nghiên Cứu Khoa Học (NCKH)" }} />
+      <Stack.Screen name="WarningScreen" component={WarningScreen} options={{ title: "Cảnh Báo Học Vụ" }} />
       <Stack.Screen name="LecturerListScreen" component={LecturerListScreen} options={{ title: "Danh Sách Giảng Viên Khoa" }} />
     </Stack.Navigator>
   );
@@ -95,6 +101,7 @@ function HubStack() {
     >
       <Stack.Screen name="FacultyHub" component={FacultyHubScreen} options={{ headerShown: false }} />
       <Stack.Screen name="RoleManagementScreen" component={RoleManagementScreen} options={{ title: "Quản Trị IT & Phân Quyền" }} />
+      <Stack.Screen name="MasterDataScreen" component={MasterDataScreen} options={{ title: "Danh Mục Ngành, Môn & Học Kỳ" }} />
       <Stack.Screen name="ClassManagementScreen" component={ClassManagementScreen} options={{ title: "Lớp Sinh Hoạt & CVHT" }} />
       <Stack.Screen name="LecturerListScreen" component={LecturerListScreen} options={{ title: "Danh Sách Giảng Viên Khoa" }} />
       <Stack.Screen name="AnalyticsDashboardScreen" component={AnalyticsDashboardScreen} options={{ title: "Trung Tâm Báo Cáo & Phân Tích" }} />

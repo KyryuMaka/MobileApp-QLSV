@@ -19,6 +19,8 @@ import {
   fetchSubjects,
   fetchSemesters,
   addOrUpdateGrade,
+  deleteGrade,
+  updateGraduationStandard,
   hasPermission,
 } from "../services/api";
 
@@ -38,13 +40,19 @@ export default function StudentDetailScreen({ route, navigation }) {
   const [loading, setLoading] = useState(!initialStudent);
   const [activeTab, setActiveTab] = useState("grades");
 
-  // State cho Modal Nhập / Sửa điểm (Admin & Giảng viên)
+  // State cho Modal Nhập / Sửa / Xóa điểm (Admin & Giảng viên)
   const [gradeModalVisible, setGradeModalVisible] = useState(false);
+  const [editingGrade, setEditingGrade] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [semesters, setSemesters] = useState([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [selectedSemesterId, setSelectedSemesterId] = useState("");
   const [scoreInput, setScoreInput] = useState("");
+
+  // State cho Modal Cập nhật Chuẩn Đầu Ra (trạng thái & chi tiết chứng chỉ)
+  const [editingStandard, setEditingStandard] = useState(null);
+  const [stdStatus, setStdStatus] = useState("passed");
+  const [stdDetail, setStdDetail] = useState("");
 
   const canEditGrades = hasPermission(user?.role, "grade.edit");
   const canEditStudent = hasPermission(user?.role, "student.edit");
@@ -72,6 +80,7 @@ export default function StudentDetailScreen({ route, navigation }) {
     const [subs, sems] = await Promise.all([fetchSubjects(), fetchSemesters()]);
     setSubjects(subs);
     setSemesters(sems);
+    setEditingGrade(existingGrade);
     setSelectedSubjectId(existingGrade?.subjectId || subs[0]?.id || "");
     setSelectedSemesterId(
       existingGrade?.semesterId || sems.find((s) => s.isCurrent)?.id || sems[0]?.id || ""
@@ -94,6 +103,43 @@ export default function StudentDetailScreen({ route, navigation }) {
     });
     setStudent(updated);
     setGradeModalVisible(false);
+  };
+
+  const handleDeleteGrade = () => {
+    if (!editingGrade) return;
+    Alert.alert(
+      "Xác nhận xóa điểm",
+      `Xóa điểm môn "${editingGrade.subject}" (${editingGrade.semesterCode}) của ${student.fullName}?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Xóa điểm",
+          style: "destructive",
+          onPress: async () => {
+            const updated = await deleteGrade(editingGrade.id);
+            if (updated) setStudent(updated);
+            setGradeModalVisible(false);
+          },
+        },
+      ]
+    );
+  };
+
+  const openStandardModal = (item) => {
+    if (!canEditGrades) return;
+    setEditingStandard(item);
+    setStdStatus(item.status || "pending");
+    setStdDetail(item.detail || "");
+  };
+
+  const handleSaveStandard = async () => {
+    if (!editingStandard) return;
+    const updated = await updateGraduationStandard(editingStandard.id, {
+      status: stdStatus,
+      detail: stdDetail,
+    });
+    if (updated) setStudent(updated);
+    setEditingStandard(null);
   };
 
   if (loading) {
@@ -366,9 +412,23 @@ export default function StudentDetailScreen({ route, navigation }) {
               </View>
 
               <View style={{ marginBottom: 10 }}>
+                <Text style={{ fontSize: 11, color: "#64748b" }}>Giới tính</Text>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: "#1e293b", marginTop: 2 }}>
+                  {student.gender || "Chưa cập nhật"}
+                </Text>
+              </View>
+
+              <View style={{ marginBottom: 10 }}>
                 <Text style={{ fontSize: 11, color: "#64748b" }}>Ngày sinh</Text>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: "#1e293b", marginTop: 2 }}>
                   {student.dob || "Chưa cập nhật"}
+                </Text>
+              </View>
+
+              <View style={{ marginBottom: 10 }}>
+                <Text style={{ fontSize: 11, color: "#64748b" }}>Địa chỉ</Text>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: "#1e293b", marginTop: 2 }}>
+                  {student.address || "Chưa cập nhật"}
                 </Text>
               </View>
 
@@ -443,6 +503,26 @@ export default function StudentDetailScreen({ route, navigation }) {
         {/* TAB 3: CHUẨN ĐẦU RA TỐT NGHIỆP (TỪ BẢNG graduationStandards) */}
         {activeTab === "standards" && (
           <View>
+            {canEditGrades && (
+              <View
+                style={{
+                  backgroundColor: "#eff6ff",
+                  borderWidth: 1,
+                  borderColor: "#bfdbfe",
+                  borderRadius: 12,
+                  padding: 10,
+                  marginBottom: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <Ionicons name="create-outline" size={16} color="#2563eb" />
+                <Text style={{ fontSize: 12, color: "#1d4ed8", fontWeight: "600", marginLeft: 8, flex: 1 }}>
+                  Chạm vào từng tiêu chí bên dưới để cập nhật trạng thái ĐẠT/CHƯA và tên chứng chỉ.
+                </Text>
+              </View>
+            )}
+
             {standards.length === 0 ? (
               <View style={{ backgroundColor: "#ffffff", padding: 24, borderRadius: 16, alignItems: "center" }}>
                 <Text style={{ color: "#94a3b8", fontSize: 13 }}>
@@ -451,8 +531,11 @@ export default function StudentDetailScreen({ route, navigation }) {
               </View>
             ) : (
               standards.map((item) => (
-                <View
+                <TouchableOpacity
                   key={item.id}
+                  disabled={!canEditGrades}
+                  activeOpacity={0.75}
+                  onPress={() => openStandardModal(item)}
                   style={{
                     backgroundColor: "#ffffff",
                     padding: 16,
@@ -482,7 +565,7 @@ export default function StudentDetailScreen({ route, navigation }) {
                     />
                   </View>
 
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
                     <Text style={{ fontSize: 14, fontWeight: "700", color: "#1e293b" }}>
                       {item.title}
                     </Text>
@@ -491,25 +574,30 @@ export default function StudentDetailScreen({ route, navigation }) {
                     </Text>
                   </View>
 
-                  <View
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 8,
-                      backgroundColor: item.status === "passed" ? "#d1fae5" : "#fef3c7",
-                    }}
-                  >
-                    <Text
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View
                       style={{
-                        fontSize: 10,
-                        fontWeight: "700",
-                        color: item.status === "passed" ? "#047857" : "#b45309",
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 8,
+                        backgroundColor: item.status === "passed" ? "#d1fae5" : "#fef3c7",
                       }}
                     >
-                      {item.status === "passed" ? "ĐẠT" : "CHƯA"}
-                    </Text>
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: "700",
+                          color: item.status === "passed" ? "#047857" : "#b45309",
+                        }}
+                      >
+                        {item.status === "passed" ? "ĐẠT" : "CHƯA"}
+                      </Text>
+                    </View>
+                    {canEditGrades && (
+                      <Ionicons name="create-outline" size={16} color="#94a3b8" style={{ marginLeft: 8 }} />
+                    )}
                   </View>
-                </View>
+                </TouchableOpacity>
               ))
             )}
           </View>
@@ -611,11 +699,98 @@ export default function StudentDetailScreen({ route, navigation }) {
               >
                 <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
               </TouchableOpacity>
+              {editingGrade && (
+                <TouchableOpacity
+                  onPress={handleDeleteGrade}
+                  style={{ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, backgroundColor: "#fff1f2", borderWidth: 1, borderColor: "#fecdd3", alignItems: "center", marginRight: 8 }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#e11d48" }}>Xóa</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={handleSaveGrade}
                 style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#2563eb", alignItems: "center" }}
               >
                 <Text style={{ fontWeight: "700", color: "#ffffff" }}>Lưu điểm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Cập nhật Chuẩn Đầu Ra */}
+      <Modal
+        visible={Boolean(editingStandard)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingStandard(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 }}>
+          <View style={{ backgroundColor: "#ffffff", borderRadius: 24, padding: 20 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 4 }}>
+              Cập Nhật Chuẩn Đầu Ra
+            </Text>
+            <Text style={{ fontSize: 12, color: "#64748b", marginBottom: 14 }}>
+              {editingStandard?.title} • {student.fullName}
+            </Text>
+
+            <View style={{ flexDirection: "row", marginBottom: 12 }}>
+              {[
+                { key: "passed", label: "ĐẠT CHUẨN" },
+                { key: "pending", label: "CHƯA ĐẠT" },
+              ].map((st) => {
+                const active = stdStatus === st.key;
+                return (
+                  <TouchableOpacity
+                    key={st.key}
+                    onPress={() => setStdStatus(st.key)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      marginRight: st.key === "passed" ? 8 : 0,
+                      alignItems: "center",
+                      backgroundColor: active ? (st.key === "passed" ? "#059669" : "#d97706") : "#f1f5f9",
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: active ? "#ffffff" : "#475569" }}>
+                      {st.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Chi tiết chứng chỉ / kết quả
+            </Text>
+            <TextInput
+              value={stdDetail}
+              onChangeText={setStdDetail}
+              placeholder="VD: TOEIC 650 (Đã nộp bản công chứng)"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 16,
+              }}
+            />
+
+            <View style={{ flexDirection: "row" }}>
+              <TouchableOpacity
+                onPress={() => setEditingStandard(null)}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#f1f5f9", alignItems: "center", marginRight: 8 }}
+              >
+                <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSaveStandard}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#2563eb", alignItems: "center" }}
+              >
+                <Text style={{ fontWeight: "700", color: "#ffffff" }}>Lưu cập nhật</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -17,8 +17,11 @@ const SCROLL_DISTANCE = 80;
 
 export default function FacultyHubScreen({ navigation }) {
   const { user } = useAuth();
+  const [, setFocusTick] = useState(0);
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
+  const canManageMasterData = hasPermission(user?.role, "student.create");
   const canViewLecturers = hasPermission(user?.role, "lecturer.view");
+  const canManageAttendance = hasPermission(user?.role, "attendance.manage");
   const [unreadCount, setUnreadCount] = useState(0);
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -53,8 +56,10 @@ export default function FacultyHubScreen({ navigation }) {
   });
 
   useEffect(() => {
-    const loadUnread = () =>
+    const loadUnread = () => {
+      setFocusTick((t) => t + 1); // Bắt buộc re-render để cập nhật ngay khi IT bật/tắt quyền RBAC
       fetchUnreadNotificationCount(user?.id).then(setUnreadCount);
+    };
     const unsubscribe = navigation?.addListener?.("focus", loadUnread);
     loadUnread();
     return unsubscribe;
@@ -69,6 +74,17 @@ export default function FacultyHubScreen({ navigation }) {
             icon: "shield-checkmark",
             color: "bg-purple-700",
             screen: "RoleManagementScreen",
+          },
+        ]
+      : []),
+    ...(canManageMasterData
+      ? [
+          {
+            title: "Danh Mục Đào Tạo",
+            desc: "Quản lý học kỳ, chuyên ngành & môn học",
+            icon: "library",
+            color: "bg-slate-700",
+            screen: "MasterDataScreen",
           },
         ]
       : []),
@@ -104,13 +120,17 @@ export default function FacultyHubScreen({ navigation }) {
       color: "bg-teal-500",
       screen: "ScheduleScreen",
     },
-    {
-      title: "Điểm Danh Buổi Học",
-      desc: "Chấm chuyên cần sinh viên theo buổi",
-      icon: "checkbox",
-      color: "bg-teal-700",
-      screen: "AttendanceScreen",
-    },
+    ...(canManageAttendance
+      ? [
+          {
+            title: "Điểm Danh Buổi Học",
+            desc: "Chấm chuyên cần sinh viên theo buổi",
+            icon: "checkbox",
+            color: "bg-teal-700",
+            screen: "AttendanceScreen",
+          },
+        ]
+      : []),
     {
       title: "Lịch Thi Học Kỳ",
       desc: "Lịch thi giữa kỳ, cuối kỳ & phòng thi",

@@ -21,6 +21,7 @@ import {
   updateUserRole,
   toggleUserActive,
   resetUserPassword,
+  deleteUser,
   fetchRolePermissions,
   toggleRolePermission,
   fetchAuditLogs,
@@ -41,10 +42,12 @@ const getRoleMeta = (role) =>
     text: "text-slate-700",
   };
 
-export default function RoleManagementScreen() {
+export default function RoleManagementScreen({ navigation }) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("users"); // users | permissions | audit
   const [selectedRoleForMatrix, setSelectedRoleForMatrix] = useState("admin");
+  const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
 
   const [users, setUsers] = useState([]);
   const [permDefs, setPermDefs] = useState([]);
@@ -82,8 +85,10 @@ export default function RoleManagementScreen() {
   };
 
   useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("focus", loadAll);
     loadAll();
-  }, []);
+    return unsubscribe;
+  }, [navigation]);
 
   if (!canManage) {
     return (
@@ -141,6 +146,28 @@ export default function RoleManagementScreen() {
           onPress: async () => {
             await resetUserPassword(targetUser.id, "123", user?.id);
             Alert.alert("Thành công", `Mật khẩu của ${targetUser.username} đã đặt về "123".`);
+            loadAll();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteUser = (targetUser) => {
+    Alert.alert(
+      "Xác nhận xóa tài khoản",
+      `Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${targetUser.username}" (${targetUser.name})?`,
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Xóa tài khoản",
+          style: "destructive",
+          onPress: async () => {
+            const res = await deleteUser(targetUser.id, user?.id);
+            if (!res.success) {
+              Alert.alert("Bị chặn", res.message);
+              return;
+            }
             loadAll();
           },
         },
@@ -284,7 +311,73 @@ export default function RoleManagementScreen() {
               </Text>
             </TouchableOpacity>
 
-            {users.map((u) => {
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#ffffff",
+                borderWidth: 1,
+                borderColor: "#e2e8f0",
+                borderRadius: 14,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                marginBottom: 10,
+              }}
+            >
+              <Ionicons name="search" size={16} color="#64748b" />
+              <TextInput
+                value={userSearch}
+                onChangeText={setUserSearch}
+                placeholder="Tìm tài khoản theo tên hoặc username..."
+                placeholderTextColor="#94a3b8"
+                style={{ flex: 1, marginLeft: 8, fontSize: 13, color: "#0f172a" }}
+              />
+              {userSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setUserSearch("")}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+              {[
+                { key: "all", label: `Tất cả (${users.length})` },
+                ...ROLE_OPTIONS,
+              ].map((opt) => {
+                const active = roleFilter === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => setRoleFilter(opt.key)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 9999,
+                      marginRight: 6,
+                      backgroundColor: active ? "#7c3aed" : "#ffffff",
+                      borderWidth: 1,
+                      borderColor: active ? "#7c3aed" : "#e2e8f0",
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#ffffff" : "#475569" }}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {users
+              .filter((u) => {
+                const q = userSearch.trim().toLowerCase();
+                const matchText =
+                  !q ||
+                  u.name.toLowerCase().includes(q) ||
+                  u.username.toLowerCase().includes(q);
+                const matchRole = roleFilter === "all" || u.role === roleFilter;
+                return matchText && matchRole;
+              })
+              .map((u) => {
             const roleMeta = getRoleMeta(u.role);
             const isSelf = u.id === user?.id;
             return (
@@ -373,9 +466,28 @@ export default function RoleManagementScreen() {
                   >
                     <Ionicons name="key-outline" size={14} color="#475569" />
                     <Text className="text-xs font-bold text-slate-700 ml-1">
-                      Reset mật khẩu
+                      Reset MK
                     </Text>
                   </TouchableOpacity>
+
+                  {!isSelf && (
+                    <TouchableOpacity
+                      onPress={() => handleDeleteUser(u)}
+                      style={{
+                        marginLeft: 8,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        backgroundColor: "#fff1f2",
+                        borderWidth: 1,
+                        borderColor: "#fecdd3",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={15} color="#e11d48" />
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );

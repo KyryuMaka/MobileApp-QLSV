@@ -433,7 +433,9 @@ export default function ProfileScreen({ navigation }) {
               <InfoRow icon="people-outline" label="Lớp sinh hoạt" value={studentProfile.className} />
               <InfoRow icon="school-outline" label="Chuyên ngành" value={studentProfile.major} />
               <InfoRow icon="calendar-outline" label="Khóa học" value={studentProfile.courseYear} />
+              <InfoRow icon="male-female-outline" label="Giới tính" value={studentProfile.gender} />
               <InfoRow icon="gift-outline" label="Ngày sinh" value={studentProfile.dob} />
+              <InfoRow icon="location-outline" label="Địa chỉ" value={studentProfile.address} />
               <InfoRow icon="person-circle-outline" label="Cố vấn học tập" value={studentProfile.advisorName} />
               <InfoRow
                 icon="mail-outline"

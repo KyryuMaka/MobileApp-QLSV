@@ -18,6 +18,7 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
   sendNotification,
+  deleteNotification,
   fetchUsers,
 } from "../services/api";
 
@@ -105,6 +106,20 @@ export default function NotificationsScreen({ navigation }) {
   const handleMarkAllRead = async () => {
     await markAllNotificationsRead(user?.id);
     loadNotifications();
+  };
+
+  const handleDeleteNotification = (item) => {
+    Alert.alert("Xóa thông báo", `Xóa thông báo "${item.title}"?`, [
+      { text: "Hủy", style: "cancel" },
+      {
+        text: "Xóa",
+        style: "destructive",
+        onPress: async () => {
+          await deleteNotification(item.id);
+          loadNotifications();
+        },
+      },
+    ]);
   };
 
   const unreadCount = items.filter((i) => !i.isRead).length;
@@ -229,9 +244,20 @@ export default function NotificationsScreen({ navigation }) {
                     <Text style={{ fontSize: 12, color: "#475569", marginTop: 4, lineHeight: 18 }}>
                       {item.body}
                     </Text>
-                    <Text style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>
-                      {item.senderName} • {(item.createdAt || "").replace("T", " ").slice(0, 16)}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                      <Text style={{ fontSize: 11, color: "#94a3b8", flex: 1 }}>
+                        {item.senderName} • {(item.createdAt || "").replace("T", " ").slice(0, 16)}
+                      </Text>
+                      {(canSend || item.senderUserId === user?.id) && (
+                        <TouchableOpacity
+                          onPress={() => handleDeleteNotification(item)}
+                          hitSlop={8}
+                          style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                        >
+                          <Ionicons name="trash-outline" size={14} color="#e11d48" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
                 </View>
               </TouchableOpacity>
