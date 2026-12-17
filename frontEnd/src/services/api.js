@@ -80,9 +80,12 @@ export const updateUserRole = async (userId, newRole) =>
 export const toggleUserActive = async (userId) =>
   safeRequest(() => apiClient.patch(`/admin/users/${userId}/toggle-active`));
 
-export const resetUserPassword = async (userId, newPassword = "123") =>
+export const resetUserPassword = async (userId, newPassword = null) =>
   safeRequest(() =>
-    apiClient.post(`/admin/users/${userId}/reset-password`, { newPassword })
+    apiClient.post(
+      `/admin/users/${userId}/reset-password`,
+      newPassword ? { newPassword } : {}
+    )
   );
 
 export const deleteUser = async (userId) =>
@@ -191,9 +194,12 @@ export const createStudent = async (data) => apiClient.post("/students", data);
 export const updateStudent = async (id, data) => apiClient.put(`/students/${id}`, data);
 export const deleteStudent = async (id) =>
   safeRequest(() => apiClient.delete(`/students/${id}`));
-export const resetStudentPassword = async (studentId, newPassword = "123") =>
+export const resetStudentPassword = async (studentId, newPassword = null) =>
   safeRequest(() =>
-    apiClient.post(`/students/${studentId}/reset-password`, { newPassword })
+    apiClient.post(
+      `/students/${studentId}/reset-password`,
+      newPassword ? { newPassword } : {}
+    )
   );
 
 // ================= 4. ĐIỂM HỌC PHẦN & CHUẨN ĐẦU RA =================

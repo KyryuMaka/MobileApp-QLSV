@@ -194,18 +194,21 @@ export default function StudentDetailScreen({ route, navigation }) {
   const handleResetStudentPassword = () => {
     Alert.alert(
       "Reset mật khẩu sinh viên",
-      `Đặt lại mật khẩu tài khoản "@${student.accountUsername || student.studentCode}" của ${student.fullName} về mặc định "123"?`,
+      `Đặt lại mật khẩu tài khoản "@${student.accountUsername || student.studentCode}" của ${student.fullName} về MSSV "${student.studentCode}"?`,
       [
         { text: "Hủy", style: "cancel" },
         {
           text: "Reset mật khẩu",
           onPress: async () => {
-            const res = await resetStudentPassword(student.id, "123");
+            const res = await resetStudentPassword(student.id);
             if (!res.success) {
               Alert.alert("Không thể reset", res.message);
               return;
             }
-            Alert.alert("Thành công", res.message || `Mật khẩu của ${student.studentCode} đã đặt về "123".`);
+            Alert.alert(
+              "Thành công",
+              res.message || `Mật khẩu của ${student.studentCode} đã đặt về MSSV "${student.studentCode}".`
+            );
           },
         },
       ]
@@ -544,7 +547,7 @@ export default function StudentDetailScreen({ route, navigation }) {
                   >
                     <Ionicons name="key-outline" size={16} color="#b45309" />
                     <Text style={{ fontSize: 12, fontWeight: "700", color: "#b45309", marginLeft: 6 }}>
-                      Reset mật khẩu sinh viên về mặc định (123)
+                      Reset mật khẩu sinh viên về MSSV ({student.studentCode})
                     </Text>
                   </TouchableOpacity>
                 </View>

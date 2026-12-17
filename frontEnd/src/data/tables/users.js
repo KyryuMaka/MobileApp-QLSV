@@ -60,11 +60,11 @@ export const USERS_TABLE = [
     isActive: true,
   },
 
-  // Toàn bộ Sinh viên Khoa (stu1 -> stu6)
+  // Toàn bộ Sinh viên Khoa (stu1 -> stu6) — mật khẩu mặc định là MSSV
   {
     id: "usr3",
     username: "SV001",
-    password: "123",
+    password: "SV001",
     role: "student",
     lecturerId: null,
     studentId: "stu1",
@@ -75,7 +75,7 @@ export const USERS_TABLE = [
   {
     id: "usr4",
     username: "SV002",
-    password: "123",
+    password: "SV002",
     role: "student",
     lecturerId: null,
     studentId: "stu2",
@@ -86,7 +86,7 @@ export const USERS_TABLE = [
   {
     id: "usr_stu3",
     username: "SV003",
-    password: "123",
+    password: "SV003",
     role: "student",
     lecturerId: null,
     studentId: "stu3",
@@ -97,7 +97,7 @@ export const USERS_TABLE = [
   {
     id: "usr_stu4",
     username: "SV004",
-    password: "123",
+    password: "SV004",
     role: "student",
     lecturerId: null,
     studentId: "stu4",
@@ -108,7 +108,7 @@ export const USERS_TABLE = [
   {
     id: "usr_stu5",
     username: "SV005",
-    password: "123",
+    password: "SV005",
     role: "student",
     lecturerId: null,
     studentId: "stu5",
@@ -119,7 +119,7 @@ export const USERS_TABLE = [
   {
     id: "usr_stu6",
     username: "SV006",
-    password: "123",
+    password: "SV006",
     role: "student",
     lecturerId: null,
     studentId: "stu6",

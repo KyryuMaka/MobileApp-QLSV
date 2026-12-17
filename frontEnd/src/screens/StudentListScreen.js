@@ -109,18 +109,21 @@ export default function StudentListScreen({ route, navigation }) {
     setSelectedStudentForAction(null);
     Alert.alert(
       "Reset mật khẩu sinh viên",
-      `Đặt lại mật khẩu đăng nhập cho sinh viên ${student.fullName} (${student.studentCode}) về mặc định "123"?`,
+      `Đặt lại mật khẩu đăng nhập cho sinh viên ${student.fullName} (${student.studentCode}) về MSSV "${student.studentCode}"?`,
       [
         { text: "Hủy", style: "cancel" },
         {
           text: "Reset mật khẩu",
           onPress: async () => {
-            const res = await resetStudentPassword(student.id, "123");
+            const res = await resetStudentPassword(student.id);
             if (!res.success) {
               Alert.alert("Không thể reset", res.message);
               return;
             }
-            Alert.alert("Thành công", res.message || `Đã đặt lại mật khẩu cho ${student.studentCode} về "123".`);
+            Alert.alert(
+              "Thành công",
+              res.message || `Đã đặt lại mật khẩu cho ${student.studentCode} về MSSV "${student.studentCode}".`
+            );
           },
         },
       ]

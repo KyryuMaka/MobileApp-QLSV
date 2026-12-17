@@ -117,7 +117,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const {
       username,
-      password = "123",
+      password,
       role = "student",
       studentId = null,
       lecturerId = null,
@@ -130,7 +130,15 @@ router.post(
         .status(400)
         .json({ success: false, message: "Tên đăng nhập không được để trống!" });
     }
-    if (!password || password.length < 3) {
+
+    // Mật khẩu mặc định: với Sinh viên là MSSV (studentCode / username), các vai trò khác là "123"
+    let fallbackPassword = "123";
+    if (role === "student") {
+      const linkedStu = studentId ? await Student.findByPk(studentId) : null;
+      fallbackPassword = linkedStu?.studentCode || cleanUsername;
+    }
+    const finalPassword = (password || "").trim() || fallbackPassword;
+    if (finalPassword.length < 3) {
       return res
         .status(400)
         .json({ success: false, message: "Mật khẩu phải có ít nhất 3 ký tự!" });
@@ -143,7 +151,7 @@ router.post(
         .json({ success: false, message: `Tên đăng nhập "${cleanUsername}" đã tồn tại!` });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(finalPassword, 10);
     const created = await User.create({
       id: makeId("usr"),
       username: cleanUsername,
@@ -167,6 +175,7 @@ router.post(
     const profile = await resolveUserDisplay(created);
     res.status(201).json({
       success: true,
+      defaultPassword: finalPassword,
       user: {
         id: created.id,
         username: created.username,
@@ -246,16 +255,16 @@ router.post(
   authenticate,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const { newPassword = "123" } = req.body || {};
+    const requestedPassword = (req.body?.newPassword || "").trim();
     const target = await User.findByPk(id);
     if (!target) return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
 
-    const requiredKey =
-      target.studentId || target.role === "student"
-        ? "student.reset_password"
-        : target.lecturerId || target.role === "lecturer"
-        ? "lecturer.reset_password"
-        : "system.manage_roles";
+    const isStudentAccount = Boolean(target.studentId || target.role === "student");
+    const requiredKey = isStudentAccount
+      ? "student.reset_password"
+      : target.lecturerId || target.role === "lecturer"
+      ? "lecturer.reset_password"
+      : "system.manage_roles";
 
     const allowed = await hasRolePermission(req.user.role, requiredKey);
     if (!allowed) {
@@ -265,7 +274,17 @@ router.post(
       });
     }
 
-    const hashed = await bcrypt.hash(newPassword, 10);
+    let fallbackPassword = "123";
+    if (isStudentAccount) {
+      const linkedStu = target.studentId ? await Student.findByPk(target.studentId) : null;
+      fallbackPassword = linkedStu?.studentCode || target.username;
+    }
+    const finalPassword = requestedPassword || fallbackPassword;
+    if (finalPassword.length < 3) {
+      return res.status(400).json({ success: false, message: "Mật khẩu mới phải có ít nhất 3 ký tự!" });
+    }
+
+    const hashed = await bcrypt.hash(finalPassword, 10);
     await target.update({ password: hashed });
     await appendAuditLog({
       actorUserId: req.user.id,
@@ -277,9 +296,13 @@ router.post(
           : "RESET_PASSWORD",
       targetType: "user",
       targetId: id,
-      detail: `Đặt lại mật khẩu mặc định cho tài khoản "${target.username}" (${target.role})`,
+      detail: `Đặt lại mật khẩu cho tài khoản "${target.username}" (${target.role}) về "${finalPassword}"`,
     });
-    res.json({ success: true });
+    res.json({
+      success: true,
+      defaultPassword: finalPassword,
+      message: `Mật khẩu của ${target.username} đã đặt về "${finalPassword}".`,
+    });
   })
 );
 

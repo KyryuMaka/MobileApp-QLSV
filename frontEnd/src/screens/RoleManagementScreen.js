@@ -154,20 +154,27 @@ export default function RoleManagementScreen({ navigation }) {
   };
 
   const handleResetPassword = (targetUser) => {
+    const isStudentAcc = Boolean(targetUser.studentId || targetUser.role === "student");
+    const defaultPwd = isStudentAcc ? targetUser.code || targetUser.username : "123";
     Alert.alert(
       "Đặt lại mật khẩu",
-      `Đặt lại mật khẩu cho "${targetUser.username}" về mặc định (123)?`,
+      isStudentAcc
+        ? `Đặt lại mật khẩu cho sinh viên "${targetUser.username}" về MSSV "${defaultPwd}"?`
+        : `Đặt lại mật khẩu cho "${targetUser.username}" về mặc định "${defaultPwd}"?`,
       [
         { text: "Hủy" },
         {
           text: "Đặt lại",
           onPress: async () => {
-            const res = await resetUserPassword(targetUser.id, "123", user?.id);
+            const res = await resetUserPassword(targetUser.id);
             if (!res.success) {
               Alert.alert("Bị chặn", res.message);
               return;
             }
-            Alert.alert("Thành công", `Mật khẩu của ${targetUser.username} đã đặt về "123".`);
+            Alert.alert(
+              "Thành công",
+              res.message || `Mật khẩu của ${targetUser.username} đã đặt về "${res.defaultPassword || defaultPwd}".`
+            );
             loadAll();
           },
         },
@@ -291,7 +298,7 @@ export default function RoleManagementScreen({ navigation }) {
     setAllLecturers(lecs);
     setNewRole("student");
     setNewUsername("");
-    setNewPassword("123");
+    setNewPassword("");
     setNewDisplayName("");
     setLinkedStudentId(null);
     setLinkedLecturerId(null);
@@ -299,10 +306,12 @@ export default function RoleManagementScreen({ navigation }) {
   };
 
   const handleCreateAccount = async () => {
+    const resolvedPassword =
+      newPassword.trim() || (newRole === "student" ? newUsername.trim() : "123");
     const res = await createUser(
       {
         username: newUsername,
-        password: newPassword,
+        password: resolvedPassword,
         role: newRole,
         studentId: newRole === "student" ? linkedStudentId : null,
         lecturerId: newRole === "lecturer" || newRole === "admin" ? linkedLecturerId : null,
@@ -315,7 +324,10 @@ export default function RoleManagementScreen({ navigation }) {
       return;
     }
     setCreateModalVisible(false);
-    Alert.alert("Thành công", `Đã cấp tài khoản "${res.user.username}" (${res.user.role})!`);
+    Alert.alert(
+      "Thành công",
+      `Đã cấp tài khoản "${res.user.username}" (${res.user.role})!\nMật khẩu mặc định: ${res.defaultPassword || resolvedPassword}`
+    );
     loadAll();
   };
 
@@ -943,6 +955,7 @@ export default function RoleManagementScreen({ navigation }) {
                         setNewRole(opt.key);
                         setLinkedStudentId(null);
                         setLinkedLecturerId(null);
+                        setNewPassword(opt.key === "student" ? "" : "123");
                       }}
                       style={{
                         paddingHorizontal: 12,
@@ -985,6 +998,7 @@ export default function RoleManagementScreen({ navigation }) {
                               setLinkedStudentId(s.id);
                               setNewUsername(s.studentCode);
                               setNewDisplayName(s.fullName);
+                              setNewPassword(s.studentCode);
                             }}
                             style={{
                               paddingHorizontal: 10,
@@ -1097,12 +1111,12 @@ export default function RoleManagementScreen({ navigation }) {
               />
 
               <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
-                Mật khẩu khởi tạo *
+                Mật khẩu khởi tạo {newRole === "student" ? "(Để trống sẽ tự lấy MSSV)" : "*"}
               </Text>
               <TextInput
                 value={newPassword}
                 onChangeText={setNewPassword}
-                placeholder="Mặc định: 123"
+                placeholder={newRole === "student" ? "Mặc định: MSSV của sinh viên" : "Mặc định: 123"}
                 style={{
                   borderWidth: 1,
                   borderColor: "#cbd5e1",

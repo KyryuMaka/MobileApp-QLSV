@@ -105,7 +105,9 @@ router.post(
     const id = makeId("stu");
     const firstClass = body.classId ? null : await ClassRoom.findOne();
     const currentSem = await getCurrentSemester();
-    const hashedPassword = await bcrypt.hash(body.defaultPassword || "123", 10);
+    // Mật khẩu mặc định khi tạo tài khoản sinh viên mới là MSSV của sinh viên đó
+    const defaultStudentPassword = (body.defaultPassword || "").trim() || studentCode;
+    const hashedPassword = await bcrypt.hash(defaultStudentPassword, 10);
 
     await sequelize.transaction(async (t) => {
       await Student.create(
@@ -194,7 +196,8 @@ router.post(
       return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ sinh viên." });
     }
 
-    const newPassword = req.body?.newPassword || "123";
+    // Mặc định reset mật khẩu sinh viên về MSSV của chính sinh viên đó
+    const newPassword = (req.body?.newPassword || "").trim() || student.studentCode;
     if (newPassword.length < 3) {
       return res.status(400).json({ success: false, message: "Mật khẩu mới phải có ít nhất 3 ký tự!" });
     }
@@ -223,13 +226,14 @@ router.post(
       action: "RESET_STUDENT_PASSWORD",
       targetType: "student",
       targetId: student.id,
-      detail: `Reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về "${newPassword}"`,
+      detail: `Reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về MSSV "${newPassword}"`,
     });
 
     res.json({
       success: true,
       username: account.username,
-      message: `Đã reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về "${newPassword}".`,
+      defaultPassword: newPassword,
+      message: `Đã reset mật khẩu sinh viên ${student.fullName} (@${account.username}) về MSSV "${newPassword}".`,
     });
   })
 );

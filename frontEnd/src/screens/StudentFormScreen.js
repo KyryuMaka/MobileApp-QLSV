@@ -257,7 +257,7 @@ export default function StudentFormScreen({ route, navigation }) {
       Alert.alert(
         "Thành công",
         mode === "create"
-          ? `Đã thêm sinh viên ${payload.fullName}!\nEmail: ${payload.email}\nTài khoản đăng nhập: ${payload.studentCode} (MK: 123)`
+          ? `Đã thêm sinh viên ${payload.fullName}!\nEmail: ${payload.email}\nTài khoản đăng nhập: ${payload.studentCode}\nMật khẩu mặc định: ${payload.studentCode}`
           : "Đã cập nhật hồ sơ sinh viên!",
         [{ text: "OK", onPress: () => navigation.goBack() }]
       );
