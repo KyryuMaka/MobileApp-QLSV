@@ -366,9 +366,127 @@ export const fetchSemesters = async () => {
   return [...semestersDb];
 };
 
+const joinLecturer = (lec) => {
+  if (!lec) return null;
+  const advisedClasses = classesDb
+    .filter((c) => c.advisorId === lec.id)
+    .map((c) => c.className);
+  const thesisCount = thesesDb.filter((t) => t.mentorId === lec.id).length;
+  const internshipCount = internshipsDb.filter((i) => i.supervisorId === lec.id).length;
+  const researchCount = scientificResearchDb.filter((r) => r.mentorId === lec.id).length;
+  const teachingCount = timetablesDb.filter((tt) => tt.lecturerId === lec.id).length;
+  const account = usersDb.find((u) => u.lecturerId === lec.id);
+
+  return {
+    ...lec,
+    displayName: formatLecturer(lec),
+    advisedClasses,
+    thesisCount,
+    internshipCount,
+    researchCount,
+    teachingCount,
+    accountUsername: account?.username || null,
+    accountRole: account?.role || null,
+    accountActive: account ? account.isActive : null,
+  };
+};
+
 export const fetchLecturers = async () => {
-  await simulateDelay(50);
-  return lecturersDb.map((l) => ({ ...l, displayName: formatLecturer(l) }));
+  await simulateDelay(80);
+  return lecturersDb.map(joinLecturer);
+};
+
+export const createLecturer = async (data, actorUserId = null) => {
+  await simulateDelay(100);
+  const code = data.lecturerCode.trim().toUpperCase();
+  if (lecturersDb.some((l) => l.lecturerCode.toUpperCase() === code)) {
+    return { success: false, message: `Mã giảng viên ${code} đã tồn tại!` };
+  }
+  const created = {
+    id: `lec_${Date.now()}`,
+    lecturerCode: code,
+    fullName: data.fullName.trim(),
+    degree: data.degree || "ThS.",
+    title: data.title || "Giảng viên",
+    email: data.email?.trim() || "",
+    phone: data.phone?.trim() || "",
+    avatar:
+      data.avatar ||
+      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150",
+  };
+  lecturersDb.unshift(created);
+  if (actorUserId) {
+    appendAuditLog({
+      actorUserId,
+      action: "CREATE_LECTURER",
+      targetType: "lecturer",
+      targetId: created.id,
+      detail: `Thêm giảng viên mới ${formatLecturer(created)} (${created.lecturerCode})`,
+    });
+  }
+  return { success: true, lecturer: joinLecturer(created) };
+};
+
+export const updateLecturer = async (id, data, actorUserId = null) => {
+  await simulateDelay(100);
+  const existing = lecturersDb.find((l) => l.id === id);
+  if (!existing) return { success: false, message: "Không tìm thấy giảng viên." };
+
+  lecturersDb = lecturersDb.map((l) =>
+    l.id === id
+      ? {
+          ...l,
+          fullName: data.fullName?.trim() ?? l.fullName,
+          degree: data.degree ?? l.degree,
+          title: data.title ?? l.title,
+          email: data.email?.trim() ?? l.email,
+          phone: data.phone?.trim() ?? l.phone,
+        }
+      : l
+  );
+  const updated = lecturersDb.find((l) => l.id === id);
+  if (actorUserId) {
+    appendAuditLog({
+      actorUserId,
+      action: "UPDATE_LECTURER",
+      targetType: "lecturer",
+      targetId: id,
+      detail: `Cập nhật hồ sơ giảng viên ${formatLecturer(updated)} (${updated.lecturerCode})`,
+    });
+  }
+  return { success: true, lecturer: joinLecturer(updated) };
+};
+
+export const deleteLecturer = async (id, actorUserId = null) => {
+  await simulateDelay(100);
+  const existing = lecturersDb.find((l) => l.id === id);
+  if (!existing) return { success: false, message: "Không tìm thấy giảng viên." };
+
+  lecturersDb = lecturersDb.filter((l) => l.id !== id);
+  // Gỡ liên kết khóa ngoại để tránh tham chiếu gãy
+  classesDb = classesDb.map((c) => (c.advisorId === id ? { ...c, advisorId: null } : c));
+  thesesDb = thesesDb.map((t) => (t.mentorId === id ? { ...t, mentorId: null } : t));
+  internshipsDb = internshipsDb.map((i) =>
+    i.supervisorId === id ? { ...i, supervisorId: null } : i
+  );
+  scientificResearchDb = scientificResearchDb.map((r) =>
+    r.mentorId === id ? { ...r, mentorId: null } : r
+  );
+  timetablesDb = timetablesDb.map((tt) =>
+    tt.lecturerId === id ? { ...tt, lecturerId: null } : tt
+  );
+  usersDb = usersDb.map((u) => (u.lecturerId === id ? { ...u, lecturerId: null } : u));
+
+  if (actorUserId) {
+    appendAuditLog({
+      actorUserId,
+      action: "DELETE_LECTURER",
+      targetType: "lecturer",
+      targetId: id,
+      detail: `Xóa hồ sơ giảng viên ${formatLecturer(existing)} (${existing.lecturerCode})`,
+    });
+  }
+  return { success: true };
 };
 
 export const fetchSubjects = async () => {

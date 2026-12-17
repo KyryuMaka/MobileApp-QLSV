@@ -14,6 +14,7 @@ import StudentDetailScreen from "../screens/StudentDetailScreen";
 import StudentFormScreen from "../screens/StudentFormScreen";
 import FacultyHubScreen from "../screens/FacultyHubScreen";
 import ClassManagementScreen from "../screens/ClassManagementScreen";
+import LecturerListScreen from "../screens/LecturerListScreen";
 import RoleManagementScreen from "../screens/RoleManagementScreen";
 import WarningScreen from "../screens/WarningScreen";
 import AnalyticsDashboardScreen from "../screens/AnalyticsDashboardScreen";
@@ -41,7 +42,7 @@ function AdminStudentStack() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Screen name="StudentList" component={StudentListScreen} options={{ title: "Khoa CNTT - Sinh Viên" }} />
+      <Stack.Screen name="StudentList" component={StudentListScreen} options={{ headerShown: false }} />
       <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Hồ Sơ Sinh Viên" }} />
       <Stack.Screen
         name="StudentForm"
@@ -84,9 +85,10 @@ function HubStack() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Screen name="FacultyHub" component={FacultyHubScreen} options={{ title: "Tiện Ích & Nghiệp Vụ Khoa" }} />
+      <Stack.Screen name="FacultyHub" component={FacultyHubScreen} options={{ headerShown: false }} />
       <Stack.Screen name="RoleManagementScreen" component={RoleManagementScreen} options={{ title: "Quản Trị IT & Phân Quyền" }} />
       <Stack.Screen name="ClassManagementScreen" component={ClassManagementScreen} options={{ title: "Lớp Sinh Hoạt & CVHT" }} />
+      <Stack.Screen name="LecturerListScreen" component={LecturerListScreen} options={{ title: "Danh Sách Giảng Viên Khoa" }} />
       <Stack.Screen name="AnalyticsDashboardScreen" component={AnalyticsDashboardScreen} options={{ title: "Trung Tâm Báo Cáo & Phân Tích" }} />
       <Stack.Screen name="ScheduleScreen" component={ScheduleScreen} options={{ title: "Lịch Học & Lịch Giảng Dạy" }} />
       <Stack.Screen name="ThesesScreen" component={ThesisScreen} options={{ title: "Khóa Luận Tốt Nghiệp" }} />

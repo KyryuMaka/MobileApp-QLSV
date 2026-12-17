@@ -8,6 +8,8 @@ import {
   RefreshControl,
   Modal,
   Alert,
+  Image,
+  ScrollView,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,6 +17,32 @@ import { Ionicons } from "@expo/vector-icons";
 import StudentCard from "../components/StudentCard";
 import { useAuth } from "../context/AuthContext";
 import { fetchStudents, deleteStudent, hasPermission } from "../services/api";
+
+const getRoleBannerMeta = (role) => {
+  switch (role) {
+    case "super_admin":
+      return {
+        label: "Quản trị Hệ thống • IT",
+        dot: "bg-purple-400",
+        badgeBg: "bg-purple-500/20 border-purple-400/40",
+        badgeText: "text-purple-200",
+      };
+    case "admin":
+      return {
+        label: "Ban Chủ Nhiệm • Admin",
+        dot: "bg-blue-400",
+        badgeBg: "bg-blue-500/20 border-blue-400/40",
+        badgeText: "text-blue-200",
+      };
+    default:
+      return {
+        label: "Giảng viên • CVHT",
+        dot: "bg-indigo-400",
+        badgeBg: "bg-indigo-500/20 border-indigo-400/40",
+        badgeText: "text-indigo-200",
+      };
+  }
+};
 
 export default function StudentListScreen({ route, navigation }) {
   const { user, logout } = useAuth();
@@ -34,6 +62,8 @@ export default function StudentListScreen({ route, navigation }) {
   const canCreateStudent = hasPermission(user?.role, "student.create");
   const canEditStudent = hasPermission(user?.role, "student.edit");
   const canDeleteStudent = hasPermission(user?.role, "student.delete");
+  const canManageRoles = hasPermission(user?.role, "system.manage_roles");
+  const roleMeta = getRoleBannerMeta(user?.role);
 
   const loadData = async () => {
     try {
@@ -69,6 +99,13 @@ export default function StudentListScreen({ route, navigation }) {
     loadData();
   };
 
+  const handleConfirmLogout = () => {
+    Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?", [
+      { text: "Hủy", style: "cancel" },
+      { text: "Đăng xuất", style: "destructive", onPress: logout },
+    ]);
+  };
+
   const handleConfirmDelete = (student) => {
     setSelectedStudentForAction(null);
     Alert.alert(
@@ -100,233 +137,303 @@ export default function StudentListScreen({ route, navigation }) {
   });
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={["top", "left", "right"]}>
-      {/* Header User */}
-      <View className="flex-row items-center justify-between px-4 py-2.5 bg-slate-900">
-        <View className="flex-row items-center flex-1 pr-2">
-          <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
-          <Text className="text-xs text-slate-300" numberOfLines={1}>
-            Xin chào: <Text className="font-bold text-white">{user?.name || "Người dùng"}</Text>
-          </Text>
-        </View>
-        <TouchableOpacity onPress={logout} className="flex-row items-center">
-          <Ionicons name="log-out-outline" size={16} color="#f87171" />
-          <Text className="text-xs text-rose-400 font-bold ml-1">Thoát</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
+      <View className="flex-1 bg-slate-50">
+        {/* Header đồng nhất với Trang cá nhân Sinh viên */}
+        <View className="bg-slate-900 px-5 pt-3 pb-5 rounded-b-3xl">
+          <View className="flex-row items-center justify-between mb-3.5">
+            <View className={`flex-row items-center px-3 py-1.5 rounded-full border ${roleMeta.badgeBg}`}>
+              <View className={`w-2 h-2 rounded-full ${roleMeta.dot} mr-2`} />
+              <Text className={`text-xs font-bold ${roleMeta.badgeText}`}>
+                {roleMeta.label}
+              </Text>
+            </View>
 
-      {/* Banner đang lọc theo lớp (nếu đi từ ClassManagementScreen) */}
-      {classFilterName && (
-        <View className="px-4 py-2.5 bg-indigo-50 border-b border-indigo-100 flex-row items-center justify-between">
-          <Text className="text-xs font-bold text-indigo-800">
-            Đang lọc theo lớp: {classFilterName}
-          </Text>
-          <TouchableOpacity
-            onPress={() => navigation.setParams({ classId: null, className: null })}
-            className="bg-indigo-600 px-2.5 py-1 rounded-lg"
-          >
-            <Text className="text-[11px] text-white font-bold">Xem tất cả</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Banner Chuyển nhanh sang Analytics */}
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => navigation.navigate("HubTab", { screen: "AnalyticsDashboardScreen" })}
-        className="px-4 py-3 bg-blue-50 border-b border-blue-100 flex-row justify-between items-center"
-      >
-        <View className="flex-row items-center flex-1 pr-2">
-          <View className="w-8 h-8 rounded-xl bg-blue-600 items-center justify-center mr-2.5 shadow-sm">
-            <Ionicons name="stats-chart" size={16} color="#ffffff" />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleConfirmLogout}
+              hitSlop={8}
+              className="flex-row items-center bg-rose-500/20 border border-rose-400/40 px-3.5 py-2 rounded-xl"
+            >
+              <Ionicons name="log-out-outline" size={18} color="#fda4af" />
+              <Text className="text-xs text-rose-200 font-bold ml-1.5">Đăng xuất</Text>
+            </TouchableOpacity>
           </View>
-          <View className="flex-1">
-            <Text className="text-xs font-bold text-blue-900 leading-snug">
-              Trung Tâm Báo Cáo & Phân Tích Chỉ Số Khoa
-            </Text>
-            <Text className="text-[11px] text-blue-600 mt-0.5">
-              Phân phối GPA, tỷ lệ học phí, ĐRL & OJT từ dữ liệu thật
-            </Text>
+
+          <View className="flex-row items-center">
+            {user?.avatar ? (
+              <Image
+                source={{ uri: user.avatar }}
+                className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-700"
+              />
+            ) : (
+              <View className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-800 items-center justify-center">
+                <Ionicons name="person" size={26} color="#93c5fd" />
+              </View>
+            )}
+            <View className="flex-1">
+              <Text className="text-lg font-extrabold text-white" numberOfLines={1}>
+                {user?.name || "Người dùng"}
+              </Text>
+              <Text className="text-xs text-slate-300 mt-0.5">
+                Khoa Công nghệ Thông tin • {filteredStudents.length} sinh viên
+              </Text>
+            </View>
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={18} color="#2563eb" />
-      </TouchableOpacity>
 
-      {/* Tìm kiếm & Lọc */}
-      <View className="p-4 bg-white border-b border-slate-200">
-        <View className="flex-row items-center bg-slate-100 rounded-xl px-3 py-2.5">
-          <Ionicons name="search" size={18} color="#64748b" />
-          <TextInput
-            placeholder="Tìm theo tên, MSSV hoặc lớp..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            className="flex-1 ml-2 text-slate-800 text-sm"
-            placeholderTextColor="#94a3b8"
-          />
-        </View>
-
-        {/* Bộ lọc phạm vi cho Giảng viên / CVHT */}
-        {user?.role === "lecturer" && !classFilterId && (
-          <View className="flex-row mt-2.5">
-            {[
-              { key: "advised", label: "Lớp tôi cố vấn" },
-              { key: "all", label: "Toàn Khoa" },
-            ].map((sc) => (
-              <TouchableOpacity
-                key={sc.key}
-                onPress={() => setLecturerScope(sc.key)}
-                className={`px-3 py-1 rounded-lg mr-2 border ${
-                  lecturerScope === sc.key
-                    ? "bg-indigo-50 border-indigo-500"
-                    : "bg-white border-slate-200"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    lecturerScope === sc.key ? "text-indigo-700" : "text-slate-600"
-                  }`}
-                >
-                  {sc.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        {/* Banner đang lọc theo lớp (nếu đi từ ClassManagementScreen) */}
+        {classFilterName && (
+          <View className="mx-4 mt-3 px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-2xl flex-row items-center justify-between">
+            <Text className="text-xs font-bold text-indigo-800">
+              Đang lọc theo lớp: {classFilterName}
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.setParams({ classId: null, className: null })}
+              className="bg-indigo-600 px-3 py-1.5 rounded-xl"
+            >
+              <Text className="text-xs text-white font-bold">Xem tất cả</Text>
+            </TouchableOpacity>
           </View>
         )}
 
-        <View className="flex-row mt-3">
-          {[
-            { key: "all", label: "Tất cả" },
-            { key: "active", label: "Đang học" },
-            { key: "on_leave", label: "Bảo lưu" },
-            { key: "graduated", label: "Tốt nghiệp" },
-          ].map((tab) => (
+        {/* Thanh lối tắt nhanh (Quản trị IT cho Super Admin + Báo cáo phân tích) */}
+        <View className="px-4 pt-3 flex-row">
+          {canManageRoles && (
             <TouchableOpacity
-              key={tab.key}
-              onPress={() => setSelectedFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-full mr-2 ${
-                selectedFilter === tab.key ? "bg-blue-600" : "bg-slate-100"
-              }`}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate("HubTab", { screen: "RoleManagementScreen" })}
+              className="flex-1 mr-2 bg-purple-600 p-3.5 rounded-2xl flex-row items-center justify-between shadow-sm"
             >
-              <Text
-                className={`text-xs font-semibold ${
-                  selectedFilter === tab.key ? "text-white" : "text-slate-600"
+              <View className="flex-row items-center flex-1">
+                <View className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center mr-2.5">
+                  <Ionicons name="shield-checkmark" size={18} color="#ffffff" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-xs font-bold text-white" numberOfLines={1}>
+                    Quản trị IT
+                  </Text>
+                  <Text className="text-[11px] text-purple-100 mt-0.5" numberOfLines={1}>
+                    Tài khoản & RBAC
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#ffffff" />
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate("HubTab", { screen: "AnalyticsDashboardScreen" })}
+            className="flex-1 bg-blue-600 p-3.5 rounded-2xl flex-row items-center justify-between shadow-sm"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center mr-2.5">
+                <Ionicons name="stats-chart" size={18} color="#ffffff" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-xs font-bold text-white" numberOfLines={1}>
+                  Báo Cáo Khoa
+                </Text>
+                <Text className="text-[11px] text-blue-100 mt-0.5" numberOfLines={1}>
+                  GPA, ĐRL, học phí
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#ffffff" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Tìm kiếm & Bộ lọc */}
+        <View className="px-4 pt-3 pb-3">
+          <View className="flex-row items-center bg-white border border-slate-200 rounded-2xl px-3.5 py-3 shadow-sm">
+            <Ionicons name="search" size={18} color="#64748b" />
+            <TextInput
+              placeholder="Tìm theo tên, MSSV hoặc lớp..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              className="flex-1 ml-2.5 text-slate-800 text-sm"
+              placeholderTextColor="#94a3b8"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Bộ lọc phạm vi cho Giảng viên / CVHT */}
+          {user?.role === "lecturer" && !classFilterId && (
+            <View className="flex-row mt-2.5 bg-slate-200/70 p-1 rounded-xl">
+              {[
+                { key: "advised", label: "Lớp tôi cố vấn" },
+                { key: "all", label: "Toàn Khoa" },
+              ].map((sc) => (
+                <TouchableOpacity
+                  key={sc.key}
+                  onPress={() => setLecturerScope(sc.key)}
+                  className={`flex-1 py-2 rounded-lg items-center ${
+                    lecturerScope === sc.key ? "bg-white shadow-sm" : ""
+                  }`}
+                >
+                  <Text
+                    className={`text-xs font-bold ${
+                      lecturerScope === sc.key ? "text-indigo-700" : "text-slate-600"
+                    }`}
+                  >
+                    {sc.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="mt-2.5"
+          >
+            {[
+              { key: "all", label: "Tất cả" },
+              { key: "active", label: "Đang học" },
+              { key: "on_leave", label: "Bảo lưu" },
+              { key: "graduated", label: "Tốt nghiệp" },
+            ].map((tab) => (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => setSelectedFilter(tab.key)}
+                className={`px-4 py-2 rounded-full mr-2 ${
+                  selectedFilter === tab.key
+                    ? "bg-blue-600"
+                    : "bg-white border border-slate-200"
                 }`}
               >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  className={`text-xs font-bold ${
+                    selectedFilter === tab.key ? "text-white" : "text-slate-600"
+                  }`}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
-      </View>
 
-      {/* Danh sách hoặc Vòng xoay Loading */}
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#2563eb" />
-          <Text className="text-xs text-slate-400 mt-2">Đang tải danh sách sinh viên...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredStudents}
-          keyExtractor={(item) => String(item.id)}
-          ListEmptyComponent={
-            <View className="items-center justify-center py-16">
-              <Ionicons name="people-outline" size={38} color="#94a3b8" />
-              <Text className="text-sm font-semibold text-slate-500 mt-2">
-                Không tìm thấy sinh viên phù hợp
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <StudentCard
-              student={item}
-              onPress={() =>
-                navigation.navigate("StudentDetail", { studentId: item.id, student: item })
-              }
-              onLongPress={() => setSelectedStudentForAction(item)}
-            />
-          )}
-          contentContainerStyle={{ paddingVertical: 8, paddingBottom: 90 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        />
-      )}
+        {/* Danh sách hoặc Vòng xoay Loading */}
+        {loading ? (
+          <View className="flex-1 items-center justify-center">
+            <ActivityIndicator size="large" color="#2563eb" />
+            <Text className="text-xs text-slate-400 mt-2">Đang tải danh sách sinh viên...</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={filteredStudents}
+            keyExtractor={(item) => String(item.id)}
+            ListEmptyComponent={
+              <View className="items-center justify-center py-16">
+                <Ionicons name="people-outline" size={38} color="#94a3b8" />
+                <Text className="text-sm font-semibold text-slate-500 mt-2">
+                  Không tìm thấy sinh viên phù hợp
+                </Text>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <StudentCard
+                student={item}
+                onPress={() =>
+                  navigation.navigate("StudentDetail", { studentId: item.id, student: item })
+                }
+                onLongPress={() => setSelectedStudentForAction(item)}
+              />
+            )}
+            contentContainerStyle={{ paddingBottom: 96 }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          />
+        )}
 
-      {/* Modal thao tác nhanh khi nhấn giữ thẻ sinh viên */}
-      <Modal
-        visible={Boolean(selectedStudentForAction)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedStudentForAction(null)}
-      >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setSelectedStudentForAction(null)}
-          className="flex-1 bg-black/40 justify-end"
+        {/* Modal thao tác nhanh khi nhấn giữ thẻ sinh viên */}
+        <Modal
+          visible={Boolean(selectedStudentForAction)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSelectedStudentForAction(null)}
         >
-          <View className="bg-white rounded-t-3xl p-5">
-            <Text className="text-base font-bold text-slate-800">
-              {selectedStudentForAction?.fullName}
-            </Text>
-            <Text className="text-xs text-slate-500 mb-4">
-              {selectedStudentForAction?.studentCode} • Lớp {selectedStudentForAction?.className}
-            </Text>
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setSelectedStudentForAction(null)}
+            className="flex-1 bg-black/40 justify-end"
+          >
+            <View className="bg-white rounded-t-3xl p-5">
+              <Text className="text-base font-bold text-slate-800">
+                {selectedStudentForAction?.fullName}
+              </Text>
+              <Text className="text-xs text-slate-500 mb-4">
+                {selectedStudentForAction?.studentCode} • Lớp {selectedStudentForAction?.className}
+              </Text>
 
-            <TouchableOpacity
-              onPress={() => {
-                const st = selectedStudentForAction;
-                setSelectedStudentForAction(null);
-                navigation.navigate("StudentDetail", { studentId: st.id, student: st });
-              }}
-              className="flex-row items-center py-3 border-b border-slate-100"
-            >
-              <Ionicons name="eye-outline" size={20} color="#2563eb" />
-              <Text className="text-sm font-semibold text-slate-700 ml-3">Xem hồ sơ & bảng điểm</Text>
-            </TouchableOpacity>
-
-            {canEditStudent && (
               <TouchableOpacity
                 onPress={() => {
                   const st = selectedStudentForAction;
                   setSelectedStudentForAction(null);
-                  navigation.navigate("StudentForm", { mode: "edit", student: st });
+                  navigation.navigate("StudentDetail", { studentId: st.id, student: st });
                 }}
-                className="flex-row items-center py-3 border-b border-slate-100"
+                className="flex-row items-center py-3.5 border-b border-slate-100"
               >
-                <Ionicons name="create-outline" size={20} color="#4f46e5" />
-                <Text className="text-sm font-semibold text-slate-700 ml-3">Chỉnh sửa thông tin</Text>
+                <Ionicons name="eye-outline" size={20} color="#2563eb" />
+                <Text className="text-sm font-semibold text-slate-700 ml-3">
+                  Xem hồ sơ & bảng điểm
+                </Text>
               </TouchableOpacity>
-            )}
 
-            {canDeleteStudent && (
+              {canEditStudent && (
+                <TouchableOpacity
+                  onPress={() => {
+                    const st = selectedStudentForAction;
+                    setSelectedStudentForAction(null);
+                    navigation.navigate("StudentForm", { mode: "edit", student: st });
+                  }}
+                  className="flex-row items-center py-3.5 border-b border-slate-100"
+                >
+                  <Ionicons name="create-outline" size={20} color="#4f46e5" />
+                  <Text className="text-sm font-semibold text-slate-700 ml-3">
+                    Chỉnh sửa thông tin
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {canDeleteStudent && (
+                <TouchableOpacity
+                  onPress={() => handleConfirmDelete(selectedStudentForAction)}
+                  className="flex-row items-center py-3.5"
+                >
+                  <Ionicons name="trash-outline" size={20} color="#e11d48" />
+                  <Text className="text-sm font-semibold text-rose-600 ml-3">Xóa sinh viên</Text>
+                </TouchableOpacity>
+              )}
+
               <TouchableOpacity
-                onPress={() => handleConfirmDelete(selectedStudentForAction)}
-                className="flex-row items-center py-3"
+                onPress={() => setSelectedStudentForAction(null)}
+                className="mt-3 bg-slate-100 py-3.5 rounded-xl items-center"
               >
-                <Ionicons name="trash-outline" size={20} color="#e11d48" />
-                <Text className="text-sm font-semibold text-rose-600 ml-3">Xóa sinh viên</Text>
+                <Text className="text-xs font-bold text-slate-600">Đóng</Text>
               </TouchableOpacity>
-            )}
+            </View>
+          </TouchableOpacity>
+        </Modal>
 
-            <TouchableOpacity
-              onPress={() => setSelectedStudentForAction(null)}
-              className="mt-3 bg-slate-100 py-3 rounded-xl items-center"
-            >
-              <Text className="text-xs font-bold text-slate-600">Đóng</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Nút FAB Thêm Sinh Viên (theo quyền RBAC: student.create) */}
-      {canCreateStudent && (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => navigation.navigate("StudentForm", { mode: "create" })}
-          className="absolute bottom-6 right-6 w-14 h-14 bg-blue-600 rounded-full items-center justify-center shadow-lg shadow-blue-500/40"
-        >
-          <Ionicons name="add" size={30} color="#ffffff" />
-        </TouchableOpacity>
-      )}
+        {/* Nút FAB Thêm Sinh Viên (theo quyền RBAC: student.create) */}
+        {canCreateStudent && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate("StudentForm", { mode: "create" })}
+            className="absolute bottom-6 right-5 bg-blue-600 px-4 py-3.5 rounded-full flex-row items-center shadow-lg shadow-blue-500/40"
+          >
+            <Ionicons name="add" size={22} color="#ffffff" />
+            <Text className="text-white font-bold text-xs ml-1">Thêm SV</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
