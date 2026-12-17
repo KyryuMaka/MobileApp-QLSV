@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
+  Image,
   TouchableOpacity,
   ScrollView,
   Modal,
@@ -12,11 +13,14 @@ import {
 } from "react-native";
 import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../context/AuthContext";
+import { promptPickStudentPhoto } from "../utils/studentPhotoPicker";
 import {
   fetchClasses,
   fetchEmailDomains,
   createStudent,
   updateStudent,
+  hasPermission,
 } from "../services/api";
 
 const COUNTRY_CODES = [
@@ -107,12 +111,17 @@ const parseExistingPhone = (phone = "") => {
 };
 
 export default function StudentFormScreen({ route, navigation }) {
+  const { user } = useAuth();
   const { mode = "create", student = {} } = route.params || {};
   const initialPhone = parseExistingPhone(student.phone);
+  const canUploadStudentAvatar = hasPermission(user?.role, "student.upload_avatar");
 
   const [classes, setClasses] = useState([]);
   const [activeDomain, setActiveDomain] = useState("university.edu.vn");
   const [submitting, setSubmitting] = useState(false);
+  const [avatarPreviewUri, setAvatarPreviewUri] = useState(student.avatar || "");
+  const [avatarBase64, setAvatarBase64] = useState(null);
+  const [avatarMimeType, setAvatarMimeType] = useState("image/jpeg");
 
   // Modal chọn Lớp có tìm kiếm
   const [classModalVisible, setClassModalVisible] = useState(false);
@@ -245,6 +254,7 @@ export default function StudentFormScreen({ route, navigation }) {
       address: form.address.trim(),
       classId: form.classId,
       status: form.status,
+      ...(avatarBase64 ? { avatarBase64, avatarMimeType } : {}),
     };
 
     setSubmitting(true);
@@ -276,6 +286,70 @@ export default function StudentFormScreen({ route, navigation }) {
     >
       <ScrollView className="flex-1 p-4" keyboardShouldPersistTaps="handled">
         <View className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+          {/* 0. Ảnh sinh viên (Phân quyền: student.upload_avatar) */}
+          {canUploadStudentAvatar && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#f8fafc",
+                borderWidth: 1,
+                borderColor: "#e2e8f0",
+                borderRadius: 16,
+                padding: 12,
+                marginBottom: 14,
+              }}
+            >
+              <Image
+                source={{
+                  uri:
+                    avatarPreviewUri ||
+                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+                }}
+                style={{
+                  width: 60,
+                  height: 76,
+                  borderRadius: 12,
+                  backgroundColor: "#e2e8f0",
+                  marginRight: 12,
+                }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: "#0f172a" }}>
+                  Ảnh hồ sơ / Thẻ sinh viên
+                </Text>
+                <Text style={{ fontSize: 11, color: "#64748b", marginTop: 2, marginBottom: 8 }}>
+                  {avatarBase64 ? "Đã chọn ảnh mới (sẽ lưu khi nhấn Lưu)" : "Tải ảnh 3x4 từ thư viện hoặc chụp mới"}
+                </Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    promptPickStudentPhoto((asset) => {
+                      setAvatarPreviewUri(asset.uri);
+                      setAvatarBase64(asset.base64 || null);
+                      setAvatarMimeType(asset.mimeType || "image/jpeg");
+                    })
+                  }
+                  style={{
+                    alignSelf: "flex-start",
+                    backgroundColor: "#eff6ff",
+                    borderWidth: 1,
+                    borderColor: "#bfdbfe",
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  <Ionicons name="camera-outline" size={14} color="#2563eb" />
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#2563eb", marginLeft: 5 }}>
+                    {avatarBase64 ? "Đổi ảnh khác" : "Chọn / Chụp ảnh"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* 1. Mã sinh viên */}
           <View className="mb-3.5">
             <Text className="text-xs font-semibold text-slate-600 mb-1">

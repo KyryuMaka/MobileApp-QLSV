@@ -24,6 +24,7 @@ export const ROLE_PERMISSIONS_TABLE = [
       "student.edit",
       "student.delete",
       "student.reset_password",
+      "student.upload_avatar",
       "lecturer.view",
       "lecturer.create",
       "lecturer.edit",
@@ -52,6 +53,6 @@ export const ROLE_PERMISSIONS_TABLE = [
     200
   ),
 
-  // student: Mặc định chỉ thao tác trên cổng cá nhân
-  ...buildRoleRules("student", [], 300),
+  // student: Mặc định cho phép tự upload ảnh sinh viên trên cổng cá nhân (IT có thể bật/tắt quyền này)
+  ...buildRoleRules("student", ["student.upload_avatar"], 300),
 ];

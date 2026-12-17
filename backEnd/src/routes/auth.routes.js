@@ -165,12 +165,32 @@ router.put(
     const { email, phone } = req.body || {};
     const account = req.user;
 
-    if (account.studentId) {
-      await Student.update(
-        { email: email?.trim(), phone: phone?.trim() },
-        { where: { id: account.studentId } }
-      );
-      return res.json({ success: true });
+    if (account.studentId || account.role === "student") {
+      const stu = await Student.findByPk(account.studentId);
+      if (!stu) {
+        return res.status(404).json({
+          success: false,
+          message: "Không tìm thấy hồ sơ sinh viên.",
+        });
+      }
+
+      // Khóa chặt email mặc định do trường cấp cho sinh viên
+      if (
+        email !== undefined &&
+        String(email).trim() !== "" &&
+        String(email).trim().toLowerCase() !== String(stu.email || "").trim().toLowerCase()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "Email sinh viên do nhà trường cấp cố định để dùng các phần mềm trong hệ sinh thái, không được phép tự thay đổi!",
+        });
+      }
+
+      await stu.update({
+        phone: phone !== undefined ? String(phone).trim() : stu.phone,
+      });
+      return res.json({ success: true, phone: stu.phone, email: stu.email });
     }
 
     if (account.lecturerId) {

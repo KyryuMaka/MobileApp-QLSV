@@ -16,6 +16,7 @@ import TextInput from "../components/AppTextInput";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import BarcodeView from "../components/BarcodeView";
+import { promptPickStudentPhoto } from "../utils/studentPhotoPicker";
 import {
   fetchStudentById,
   fetchSubjects,
@@ -24,6 +25,7 @@ import {
   deleteGrade,
   updateGraduationStandard,
   resetStudentPassword,
+  uploadStudentAvatar,
   hasPermission,
 } from "../services/api";
 
@@ -41,11 +43,12 @@ const formatDateVN = (iso) => {
 };
 
 export default function StudentDetailScreen({ route, navigation }) {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const initialStudent = route.params?.student || null;
   const studentId = route.params?.studentId || initialStudent?.id || user?.studentId;
 
   const [student, setStudent] = useState(initialStudent);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [loading, setLoading] = useState(!initialStudent);
   const [activeTab, setActiveTab] = useState("grades");
 
@@ -67,6 +70,9 @@ export default function StudentDetailScreen({ route, navigation }) {
   const canEditStudent = hasPermission(user?.role, "student.edit");
   const canResetStudentPassword =
     user?.role !== "student" && hasPermission(user?.role, "student.reset_password");
+  const canUploadStudentAvatar =
+    hasPermission(user?.role, "student.upload_avatar") &&
+    (user?.role !== "student" || user?.studentId === studentId);
 
   const loadStudent = async () => {
     if (!studentId) return;
@@ -191,6 +197,38 @@ export default function StudentDetailScreen({ route, navigation }) {
     navigation.navigate("StudentForm", { mode: "edit", student });
   };
 
+  const handleUploadStudentAvatar = () => {
+    if (!canUploadStudentAvatar || !student?.id || uploadingAvatar) return;
+    promptPickStudentPhoto(async (asset) => {
+      if (!asset?.base64) {
+        Alert.alert("Lỗi ảnh", "Không đọc được dữ liệu ảnh. Vui lòng thử ảnh khác.");
+        return;
+      }
+      setUploadingAvatar(true);
+      try {
+        const res = await uploadStudentAvatar(student.id, {
+          imageBase64: asset.base64,
+          mimeType: asset.mimeType || "image/jpeg",
+        });
+        if (!res.success) {
+          Alert.alert("Không thể tải ảnh", res.message);
+          return;
+        }
+        if (res.student) {
+          setStudent(res.student);
+        } else if (res.avatar) {
+          setStudent((prev) => (prev ? { ...prev, avatar: res.avatar } : prev));
+        }
+        if (user?.role === "student" && user?.studentId === student.id && res.avatar) {
+          updateUser({ avatar: res.avatar });
+        }
+        Alert.alert("Thành công", res.message || "Đã cập nhật ảnh sinh viên!");
+      } finally {
+        setUploadingAvatar(false);
+      }
+    });
+  };
+
   const handleResetStudentPassword = () => {
     Alert.alert(
       "Reset mật khẩu sinh viên",
@@ -221,14 +259,44 @@ export default function StudentDetailScreen({ route, navigation }) {
       <View style={{ backgroundColor: "#ffffff", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 10 }}>
-            <Image
-              source={{
-                uri:
-                  student.avatar ||
-                  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
-              }}
-              style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#e2e8f0", marginRight: 12 }}
-            />
+            <TouchableOpacity
+              activeOpacity={canUploadStudentAvatar ? 0.8 : 1}
+              disabled={!canUploadStudentAvatar || uploadingAvatar}
+              onPress={handleUploadStudentAvatar}
+              style={{ position: "relative", marginRight: 12 }}
+            >
+              <Image
+                source={{
+                  uri:
+                    student.avatar ||
+                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+                }}
+                style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#e2e8f0" }}
+              />
+              {canUploadStudentAvatar && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    bottom: -2,
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor: "#2563eb",
+                    borderWidth: 2,
+                    borderColor: "#ffffff",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {uploadingAvatar ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Ionicons name="camera" size={11} color="#ffffff" />
+                  )}
+                </View>
+              )}
+            </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 17, fontWeight: "800", color: "#0f172a" }}>
                 {student.fullName}

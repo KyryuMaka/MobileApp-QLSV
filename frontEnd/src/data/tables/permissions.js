@@ -1,4 +1,4 @@
-// Table: permissions (Danh mục các quyền trong hệ thống RBAC - 17 quyền)
+// Table: permissions (Danh mục các quyền trong hệ thống RBAC - 18 quyền)
 // PK: key
 export const PERMISSIONS_TABLE = [
   // Nhóm Sinh viên
@@ -6,6 +6,7 @@ export const PERMISSIONS_TABLE = [
   { key: "student.edit", label: "Sửa hồ sơ sinh viên", groupName: "Sinh viên" },
   { key: "student.delete", label: "Xóa hồ sơ sinh viên", groupName: "Sinh viên" },
   { key: "student.reset_password", label: "Reset mật khẩu tài khoản Sinh viên", groupName: "Sinh viên" },
+  { key: "student.upload_avatar", label: "Upload / cập nhật ảnh sinh viên", groupName: "Sinh viên" },
 
   // Nhóm Giảng viên
   { key: "lecturer.view", label: "Xem danh sách giảng viên Khoa", groupName: "Giảng viên" },

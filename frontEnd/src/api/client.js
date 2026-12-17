@@ -88,8 +88,32 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// Tự động chuyển đổi các trường avatar dạng đường dẫn tương đối (/uploads/...) sang URL đầy đủ theo IP hiện tại
+const resolveUploadUrlsDeep = (data) => {
+  if (!data || typeof data !== "object") return data;
+  if (Array.isArray(data)) {
+    for (let i = 0; i < data.length; i++) {
+      resolveUploadUrlsDeep(data[i]);
+    }
+    return data;
+  }
+  for (const key of Object.keys(data)) {
+    const val = data[key];
+    if (
+      key === "avatar" &&
+      typeof val === "string" &&
+      val.startsWith("/uploads/")
+    ) {
+      data[key] = resolveAssetUrl(val);
+    } else if (val && typeof val === "object") {
+      resolveUploadUrlsDeep(val);
+    }
+  }
+  return data;
+};
+
 apiClient.interceptors.response.use(
-  (response) => response.data,
+  (response) => resolveUploadUrlsDeep(response.data),
   (error) => {
     const serverMessage = error?.response?.data?.message;
     if (serverMessage) {

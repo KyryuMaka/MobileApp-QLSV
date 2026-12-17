@@ -145,3 +145,46 @@ export const saveLogoFromBase64 = async (imageBase64, mimeType = "image/png") =>
   const nextUrl = `/uploads/${fileName}`;
   return saveBrandingSettings({ logoUrl: nextUrl });
 };
+
+export const saveStudentAvatarFromBase64 = (
+  studentCode,
+  imageBase64,
+  mimeType = "image/jpeg",
+  prevAvatarUrl = ""
+) => {
+  if (!imageBase64 || typeof imageBase64 !== "string") {
+    throw new Error("Không nhận được dữ liệu hình ảnh sinh viên để tải lên!");
+  }
+
+  let detectedMime = (mimeType || "image/jpeg").toLowerCase();
+  let pureBase64 = imageBase64.trim();
+
+  const dataUriMatch = pureBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (dataUriMatch) {
+    detectedMime = dataUriMatch[1].toLowerCase();
+    pureBase64 = dataUriMatch[2];
+  }
+
+  const ext = MIME_TO_EXT[detectedMime] || "jpg";
+  const buffer = Buffer.from(pureBase64, "base64");
+  if (!buffer.length) {
+    throw new Error("Dữ liệu ảnh sinh viên không hợp lệ!");
+  }
+  if (buffer.length > 5 * 1024 * 1024) {
+    throw new Error("Kích thước ảnh vượt quá 5MB. Vui lòng chọn ảnh nhẹ hơn!");
+  }
+
+  ensureUploadsDir();
+  const safeCode = String(studentCode || "sv")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .toLowerCase();
+  const fileName = `avatar_${safeCode}_${Date.now()}.${ext}`;
+  const fullPath = path.join(UPLOADS_DIR, fileName);
+  fs.writeFileSync(fullPath, buffer);
+
+  if (prevAvatarUrl && prevAvatarUrl.startsWith("/uploads/")) {
+    removeUploadedLogoFile(prevAvatarUrl);
+  }
+
+  return `/uploads/${fileName}`;
+};

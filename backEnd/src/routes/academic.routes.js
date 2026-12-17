@@ -17,8 +17,9 @@ import {
   User,
 } from "../models/index.js";
 import { authenticate } from "../middlewares/auth.js";
-import { requirePermission } from "../middlewares/rbac.js";
+import { requirePermission, hasRolePermission } from "../middlewares/rbac.js";
 import { asyncHandler } from "../middlewares/errorHandler.js";
+import { saveStudentAvatarFromBase64 } from "../utils/branding.js";
 import {
   makeId,
   formatLecturer,
@@ -109,6 +110,24 @@ router.post(
     const defaultStudentPassword = (body.defaultPassword || "").trim() || studentCode;
     const hashedPassword = await bcrypt.hash(defaultStudentPassword, 10);
 
+    let uploadedAvatarUrl =
+      body.avatar ||
+      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150";
+    if (body.avatarBase64) {
+      const canUploadAvatar = await hasRolePermission(req.user.role, "student.upload_avatar");
+      if (!canUploadAvatar) {
+        return res.status(403).json({
+          success: false,
+          message: "Bạn chưa được cấp quyền upload ảnh sinh viên (student.upload_avatar).",
+        });
+      }
+      uploadedAvatarUrl = saveStudentAvatarFromBase64(
+        studentCode,
+        body.avatarBase64,
+        body.avatarMimeType || "image/jpeg"
+      );
+    }
+
     await sequelize.transaction(async (t) => {
       await Student.create(
         {
@@ -122,9 +141,7 @@ router.post(
           address: body.address?.trim() || "",
           classId: body.classId || firstClass?.id,
           status: body.status || "active",
-          avatar:
-            body.avatar ||
-            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+          avatar: uploadedAvatarUrl,
         },
         { transaction: t }
       );
@@ -238,6 +255,56 @@ router.post(
   })
 );
 
+// POST /api/students/:id/avatar — Upload / cập nhật ảnh sinh viên (phân quyền: student.upload_avatar)
+router.post(
+  "/students/:id/avatar",
+  authenticate,
+  requirePermission("student.upload_avatar"),
+  asyncHandler(async (req, res) => {
+    const student = await Student.findByPk(req.params.id);
+    if (!student) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ sinh viên." });
+    }
+
+    // Nếu là sinh viên đang đăng nhập -> chỉ cho phép tự upload ảnh của chính mình
+    if (req.user.role === "student" && req.user.studentId !== student.id) {
+      return res.status(403).json({
+        success: false,
+        message: "Sinh viên chỉ được phép tự tải lên ảnh đại diện của chính mình!",
+      });
+    }
+
+    const { imageBase64, mimeType } = req.body || {};
+    try {
+      const nextAvatar = saveStudentAvatarFromBase64(
+        student.studentCode,
+        imageBase64,
+        mimeType || "image/jpeg",
+        student.avatar
+      );
+      await student.update({ avatar: nextAvatar });
+
+      await appendAuditLog({
+        actorUserId: req.user.id,
+        action: "UPLOAD_STUDENT_AVATAR",
+        targetType: "student",
+        targetId: student.id,
+        detail: `Cập nhật ảnh sinh viên ${student.fullName} (${student.studentCode})`,
+      });
+
+      const updated = await fetchJoinedStudentById(student.id);
+      res.json({
+        success: true,
+        avatar: nextAvatar,
+        student: updated,
+        message: "Đã cập nhật ảnh sinh viên thành công!",
+      });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
+  })
+);
+
 router.put(
   "/students/:id",
   authenticate,
@@ -248,6 +315,22 @@ router.put(
       return res.status(404).json({ success: false, message: "Không tìm thấy sinh viên." });
     }
     const b = req.body || {};
+    let nextAvatar = existing.avatar;
+    if (b.avatarBase64) {
+      const canUploadAvatar = await hasRolePermission(req.user.role, "student.upload_avatar");
+      if (!canUploadAvatar) {
+        return res.status(403).json({
+          success: false,
+          message: "Bạn chưa được cấp quyền upload ảnh sinh viên (student.upload_avatar).",
+        });
+      }
+      nextAvatar = saveStudentAvatarFromBase64(
+        existing.studentCode,
+        b.avatarBase64,
+        b.avatarMimeType || "image/jpeg",
+        existing.avatar
+      );
+    }
     await existing.update({
       fullName: b.fullName ?? existing.fullName,
       gender: b.gender ?? existing.gender,
@@ -257,6 +340,7 @@ router.put(
       address: b.address ?? existing.address,
       classId: b.classId ?? existing.classId,
       status: b.status ?? existing.status,
+      avatar: nextAvatar,
     });
     res.json(await fetchJoinedStudentById(existing.id));
   })

@@ -211,6 +211,10 @@ export const resetStudentPassword = async (studentId, newPassword = null) =>
       newPassword ? { newPassword } : {}
     )
   );
+export const uploadStudentAvatar = async (studentId, { imageBase64, mimeType }) =>
+  safeRequest(() =>
+    apiClient.post(`/students/${studentId}/avatar`, { imageBase64, mimeType })
+  );
 
 // ================= 4. ĐIỂM HỌC PHẦN & CHUẨN ĐẦU RA =================
 export const addOrUpdateGrade = async ({ studentId, subjectId, semesterId, score }) =>
@@ -424,5 +428,8 @@ export const changeUserPassword = async ({ currentPassword, newPassword }) =>
     apiClient.put("/auth/change-password", { currentPassword, newPassword })
   );
 
-export const updateOwnContactInfo = async ({ email, phone }) =>
-  safeRequest(() => apiClient.put("/auth/contact", { email, phone }));
+export const updateOwnContactInfo = async ({ email, phone }) => {
+  const payload = { phone };
+  if (email !== undefined) payload.email = email;
+  return safeRequest(() => apiClient.put("/auth/contact", payload));
+};

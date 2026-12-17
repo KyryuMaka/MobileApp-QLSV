@@ -16,6 +16,7 @@ import TextInput from "../components/AppTextInput";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { promptPickStudentPhoto } from "../utils/studentPhotoPicker";
 import {
   fetchStudentById,
   fetchLecturers,
@@ -23,6 +24,7 @@ import {
   hasPermission,
   changeUserPassword,
   updateOwnContactInfo,
+  uploadStudentAvatar,
 } from "../services/api";
 
 const getRoleStyle = (role) => {
@@ -99,10 +101,11 @@ const formatDateVN = (iso) => {
 };
 
 export default function ProfileScreen({ navigation }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const [studentProfile, setStudentProfile] = useState(null);
   const [lecturerProfile, setLecturerProfile] = useState(null);
   const [activePermissions, setActivePermissions] = useState([]);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [loading, setLoading] = useState(true);
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -148,7 +151,10 @@ export default function ProfileScreen({ navigation }) {
   const [contactPhone, setContactPhone] = useState("");
 
   const roleMeta = getRoleStyle(user?.role);
+  const isStudent = user?.role === "student";
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
+  const canUploadStudentAvatar =
+    isStudent && Boolean(user?.studentId) && hasPermission(user?.role, "student.upload_avatar");
 
   const loadProfileData = async () => {
     try {
@@ -161,6 +167,9 @@ export default function ProfileScreen({ navigation }) {
       if (user?.role === "student" && user?.studentId) {
         const stu = await fetchStudentById(user.studentId);
         setStudentProfile(stu);
+        if (stu?.avatar && stu.avatar !== user.avatar) {
+          updateUser({ avatar: stu.avatar });
+        }
         setLecturerProfile(null);
       } else if (user?.lecturerId) {
         const allLecturers = await fetchLecturers();
@@ -191,6 +200,38 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
+  const handleUploadMyAvatar = () => {
+    if (!canUploadStudentAvatar || uploadingAvatar) return;
+    promptPickStudentPhoto(async (asset) => {
+      if (!asset?.base64) {
+        Alert.alert("Lỗi ảnh", "Không đọc được dữ liệu ảnh. Vui lòng thử ảnh khác.");
+        return;
+      }
+      setUploadingAvatar(true);
+      try {
+        const res = await uploadStudentAvatar(user.studentId, {
+          imageBase64: asset.base64,
+          mimeType: asset.mimeType || "image/jpeg",
+        });
+        if (!res.success) {
+          Alert.alert("Không thể tải ảnh", res.message);
+          return;
+        }
+        if (res.avatar) {
+          updateUser({ avatar: res.avatar });
+        }
+        if (res.student) {
+          setStudentProfile(res.student);
+        } else {
+          loadProfileData();
+        }
+        Alert.alert("Thành công", res.message || "Đã cập nhật ảnh đại diện sinh viên!");
+      } finally {
+        setUploadingAvatar(false);
+      }
+    });
+  };
+
   const handleOpenContactModal = () => {
     const profile = studentProfile || lecturerProfile;
     setContactEmail(profile?.email || "");
@@ -199,17 +240,20 @@ export default function ProfileScreen({ navigation }) {
   };
 
   const handleSaveContact = async () => {
-    const res = await updateOwnContactInfo({
-      userId: user?.id,
-      email: contactEmail,
-      phone: contactPhone,
-    });
+    // Sinh viên không được tự đổi email trường cấp -> chỉ gửi số điện thoại
+    const payload = isStudent
+      ? { phone: contactPhone }
+      : { email: contactEmail, phone: contactPhone };
+    const res = await updateOwnContactInfo(payload);
     if (!res.success) {
       Alert.alert("Thông báo", res.message);
       return;
     }
     setContactModalVisible(false);
-    Alert.alert("Thành công", "Đã cập nhật thông tin liên hệ!");
+    Alert.alert(
+      "Thành công",
+      isStudent ? "Đã cập nhật số điện thoại liên hệ!" : "Đã cập nhật thông tin liên hệ!"
+    );
     loadProfileData();
   };
 
@@ -274,36 +318,64 @@ export default function ProfileScreen({ navigation }) {
               alignItems: "center",
             }}
           >
-            {user?.avatar ? (
-              <Image
-                source={{ uri: user.avatar }}
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: 38,
-                  borderWidth: 2,
-                  borderColor: "#60a5fa",
-                  backgroundColor: "#334155",
-                  marginBottom: 10,
-                }}
-              />
-            ) : (
-              <View
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: 38,
-                  borderWidth: 2,
-                  borderColor: "#60a5fa",
-                  backgroundColor: "#1e293b",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 10,
-                }}
-              >
-                <Ionicons name="person" size={34} color="#93c5fd" />
-              </View>
-            )}
+            <TouchableOpacity
+              activeOpacity={canUploadStudentAvatar ? 0.8 : 1}
+              disabled={!canUploadStudentAvatar || uploadingAvatar}
+              onPress={handleUploadMyAvatar}
+              style={{ position: "relative", marginBottom: 10 }}
+            >
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  style={{
+                    width: 76,
+                    height: 76,
+                    borderRadius: 38,
+                    borderWidth: 2,
+                    borderColor: "#60a5fa",
+                    backgroundColor: "#334155",
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 76,
+                    height: 76,
+                    borderRadius: 38,
+                    borderWidth: 2,
+                    borderColor: "#60a5fa",
+                    backgroundColor: "#1e293b",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons name="person" size={34} color="#93c5fd" />
+                </View>
+              )}
+              {canUploadStudentAvatar && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    bottom: -2,
+                    width: 26,
+                    height: 26,
+                    borderRadius: 13,
+                    backgroundColor: "#2563eb",
+                    borderWidth: 2,
+                    borderColor: "#0f172a",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {uploadingAvatar ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Ionicons name="camera" size={13} color="#ffffff" />
+                  )}
+                </View>
+              )}
+            </TouchableOpacity>
 
             <Text
               style={{ fontSize: 19, fontWeight: "800", color: "#ffffff", textAlign: "center" }}
@@ -447,7 +519,7 @@ export default function ProfileScreen({ navigation }) {
               <InfoRow icon="person-circle-outline" label="Cố vấn học tập" value={studentProfile.advisorName} />
               <InfoRow
                 icon="mail-outline"
-                label="Email"
+                label="Email trường cấp (Cố định)"
                 value={studentProfile.email}
                 onPress={
                   studentProfile.email
@@ -589,6 +661,34 @@ export default function ProfileScreen({ navigation }) {
               <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
             </TouchableOpacity>
 
+            {canUploadStudentAvatar && (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                disabled={uploadingAvatar}
+                onPress={handleUploadMyAvatar}
+                className="flex-row items-center justify-between py-3 border-b border-slate-100"
+              >
+                <View className="flex-row items-center">
+                  <View className="w-9 h-9 rounded-xl bg-indigo-50 items-center justify-center mr-3">
+                    {uploadingAvatar ? (
+                      <ActivityIndicator size="small" color="#4f46e5" />
+                    ) : (
+                      <Ionicons name="camera-outline" size={18} color="#4f46e5" />
+                    )}
+                  </View>
+                  <View>
+                    <Text className="text-sm font-bold text-slate-800">
+                      Tải lên / Đổi ảnh sinh viên
+                    </Text>
+                    <Text className="text-[11px] text-slate-400">
+                      Cập nhật ảnh đại diện & ảnh Thẻ sinh viên điện tử
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+
             {(studentProfile || lecturerProfile) && (
               <TouchableOpacity
                 activeOpacity={0.75}
@@ -601,10 +701,14 @@ export default function ProfileScreen({ navigation }) {
                   </View>
                   <View>
                     <Text className="text-sm font-bold text-slate-800">
-                      Cập nhật Email & Số điện thoại
+                      {isStudent
+                        ? "Cập nhật số điện thoại"
+                        : "Cập nhật Email & Số điện thoại"}
                     </Text>
                     <Text className="text-[11px] text-slate-400">
-                      Chỉnh sửa thông tin liên hệ cá nhân
+                      {isStudent
+                        ? "Email do trường cấp cố định, chỉ đổi SĐT cá nhân"
+                        : "Chỉnh sửa thông tin liên hệ cá nhân"}
                     </Text>
                   </View>
                 </View>
@@ -744,28 +848,46 @@ export default function ProfileScreen({ navigation }) {
         >
           <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 14 }}>
-              Cập Nhật Thông Tin Liên Hệ
+              {isStudent ? "Cập Nhật Số Điện Thoại" : "Cập Nhật Thông Tin Liên Hệ"}
             </Text>
 
-            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
-              Email
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569" }}>
+                {isStudent ? "Email trường cấp (Mặc định)" : "Email"}
+              </Text>
+              {isStudent && (
+                <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#f1f5f9", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999 }}>
+                  <Ionicons name="lock-closed" size={10} color="#64748b" />
+                  <Text style={{ fontSize: 10, fontWeight: "700", color: "#64748b", marginLeft: 3 }}>
+                    Không thể đổi
+                  </Text>
+                </View>
+              )}
+            </View>
             <TextInput
               value={contactEmail}
               onChangeText={setContactEmail}
+              editable={!isStudent}
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="VD: ten@university.edu.vn"
               style={{
                 borderWidth: 1,
-                borderColor: "#cbd5e1",
+                borderColor: isStudent ? "#e2e8f0" : "#cbd5e1",
+                backgroundColor: isStudent ? "#f8fafc" : "#ffffff",
+                color: isStudent ? "#64748b" : "#0f172a",
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 14,
-                marginBottom: 12,
+                marginBottom: isStudent ? 6 : 12,
               }}
             />
+            {isStudent && (
+              <Text style={{ fontSize: 11, color: "#64748b", marginBottom: 12 }}>
+                Email này do nhà trường cấp cố định để dùng cho các phần mềm trong hệ sinh thái.
+              </Text>
+            )}
 
             <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
               Số điện thoại

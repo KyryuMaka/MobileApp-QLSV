@@ -1,26 +1,70 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, Image, ActivityIndicator } from "react-native";
+import { View, Text, Image, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { useBranding } from "../context/BrandingContext";
-import { fetchStudentById } from "../services/api";
+import { fetchStudentById, hasPermission, uploadStudentAvatar } from "../services/api";
+import { promptPickStudentPhoto } from "../utils/studentPhotoPicker";
 import BarcodeView from "../components/BarcodeView";
 import AppLogo from "../components/AppLogo";
 
-export default function StudentIdCardScreen() {
-  const { user } = useAuth();
+export default function StudentIdCardScreen({ navigation }) {
+  const { user, updateUser } = useAuth();
   const { branding } = useBranding();
   const [currentStudent, setCurrentStudent] = useState(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  const canUploadAvatar =
+    Boolean(currentStudent?.id) &&
+    hasPermission(user?.role, "student.upload_avatar") &&
+    (user?.role !== "student" || user?.studentId === currentStudent?.id);
+
+  const handleUploadCardPhoto = () => {
+    if (!canUploadAvatar || uploadingPhoto) return;
+    promptPickStudentPhoto(async (asset) => {
+      if (!asset?.base64) {
+        Alert.alert("Lỗi ảnh", "Không đọc được dữ liệu ảnh. Vui lòng thử ảnh khác.");
+        return;
+      }
+      setUploadingPhoto(true);
+      try {
+        const res = await uploadStudentAvatar(currentStudent.id, {
+          imageBase64: asset.base64,
+          mimeType: asset.mimeType || "image/jpeg",
+        });
+        if (!res.success) {
+          Alert.alert("Không thể tải ảnh", res.message);
+          return;
+        }
+        if (res.student) {
+          setCurrentStudent(res.student);
+        } else if (res.avatar) {
+          setCurrentStudent((prev) => (prev ? { ...prev, avatar: res.avatar } : prev));
+        }
+        if (user?.role === "student" && res.avatar) {
+          updateUser({ avatar: res.avatar });
+        }
+        Alert.alert("Thành công", "Đã cập nhật ảnh Thẻ sinh viên điện tử!");
+      } finally {
+        setUploadingPhoto(false);
+      }
+    });
+  };
 
   useEffect(() => {
     let mounted = true;
-    fetchStudentById(user?.studentId || user?.studentCode || "stu1").then((data) => {
-      if (mounted) setCurrentStudent(data);
-    });
+    const loadCardStudent = () => {
+      fetchStudentById(user?.studentId || user?.studentCode || "stu1").then((data) => {
+        if (mounted && data) setCurrentStudent(data);
+      });
+    };
+    const unsubscribe = navigation?.addListener?.("focus", loadCardStudent);
+    loadCardStudent();
     return () => {
       mounted = false;
+      if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, [user?.studentId, user?.studentCode]);
+  }, [navigation, user?.studentId, user?.studentCode, user?.avatar]);
 
   if (!currentStudent) {
     return (
@@ -62,14 +106,44 @@ export default function StudentIdCardScreen() {
         {/* Thân Thẻ */}
         <View className="p-5">
           <View className="flex-row mb-5">
-            <Image
-              source={{
-                uri:
-                  currentStudent.avatar ||
-                  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
-              }}
-              className="w-24 h-32 rounded-2xl border-2 border-slate-200 mr-4 bg-slate-50"
-            />
+            <TouchableOpacity
+              activeOpacity={canUploadAvatar ? 0.8 : 1}
+              disabled={!canUploadAvatar || uploadingPhoto}
+              onPress={handleUploadCardPhoto}
+              style={{ position: "relative", marginRight: 16 }}
+            >
+              <Image
+                source={{
+                  uri:
+                    currentStudent.avatar ||
+                    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+                }}
+                className="w-24 h-32 rounded-2xl border-2 border-slate-200 bg-slate-50"
+              />
+              {canUploadAvatar && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: 4,
+                    bottom: 4,
+                    width: 26,
+                    height: 26,
+                    borderRadius: 13,
+                    backgroundColor: "#2563eb",
+                    borderWidth: 2,
+                    borderColor: "#ffffff",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {uploadingPhoto ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Ionicons name="camera" size={13} color="#ffffff" />
+                  )}
+                </View>
+              )}
+            </TouchableOpacity>
 
             <View className="flex-1 justify-center space-y-1">
               <Text className="text-[10px] font-bold text-slate-400 uppercase">
@@ -122,6 +196,30 @@ export default function StudentIdCardScreen() {
           <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
         </View>
       </View>
+
+      {canUploadAvatar && (
+        <TouchableOpacity
+          disabled={uploadingPhoto}
+          onPress={handleUploadCardPhoto}
+          activeOpacity={0.85}
+          style={{
+            marginTop: 14,
+            backgroundColor: "#eff6ff",
+            borderWidth: 1,
+            borderColor: "#bfdbfe",
+            paddingHorizontal: 18,
+            paddingVertical: 10,
+            borderRadius: 14,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          <Ionicons name="cloud-upload-outline" size={16} color="#2563eb" />
+          <Text style={{ fontSize: 12, fontWeight: "700", color: "#2563eb", marginLeft: 6 }}>
+            {uploadingPhoto ? "Đang tải ảnh lên..." : "Tải lên / Đổi ảnh thẻ sinh viên"}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

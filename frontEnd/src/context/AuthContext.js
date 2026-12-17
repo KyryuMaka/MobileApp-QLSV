@@ -15,13 +15,18 @@ export function AuthProvider({ children }) {
     return { success: false, message: result.message };
   };
 
+  const updateUser = (partial) => {
+    if (!partial || typeof partial !== "object") return;
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
+  };
+
   const logout = () => {
     logoutUser();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
