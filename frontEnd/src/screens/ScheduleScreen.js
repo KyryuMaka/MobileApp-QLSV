@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { View, Text, FlatList, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { fetchTimetable } from "../services/api"; // <-- Gọi qua Service
+import { fetchTimetable } from "../services/api";
 
 const DAYS_OF_WEEK = [
   { day: 2, label: "Thứ 2", short: "T2" },
@@ -20,14 +20,19 @@ export default function ScheduleScreen() {
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const studentCode = user?.role === "student" ? user?.studentCode || "SV001" : null;
+  const studentId = user?.role === "student" ? user?.studentId || "stu1" : null;
+  const lecturerId = user?.role === "lecturer" ? user?.lecturerId : null;
 
   useEffect(() => {
     let isMounted = true;
     const loadSchedule = async () => {
       setLoading(true);
       try {
-        const data = await fetchTimetable(studentCode, selectedDay);
+        const data = await fetchTimetable({
+          studentId,
+          lecturerId,
+          dayOfWeek: selectedDay,
+        });
         if (isMounted) setSchedules(data);
       } catch (err) {
         console.error(err);
@@ -40,7 +45,7 @@ export default function ScheduleScreen() {
     return () => {
       isMounted = false;
     };
-  }, [selectedDay, studentCode]);
+  }, [selectedDay, studentId, lecturerId]);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
@@ -92,7 +97,11 @@ export default function ScheduleScreen() {
                 <Ionicons name="cafe-outline" size={32} color="#94a3b8" />
               </View>
               <Text style={{ fontSize: 16, fontWeight: "700", color: "#334155" }}>Không có tiết học</Text>
-              <Text style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>Bạn không có lịch học nào trong ngày này.</Text>
+              <Text style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
+                {user?.role === "lecturer"
+                  ? "Bạn không có lịch giảng dạy nào trong ngày này."
+                  : "Không có lịch học nào trong ngày này."}
+              </Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -108,10 +117,20 @@ export default function ScheduleScreen() {
                   </Text>
                 </View>
               </View>
-              <Text style={{ fontSize: 16, fontWeight: "700", color: "#1e293b", marginBottom: 8 }}>{item.subjectName}</Text>
+              <Text style={{ fontSize: 16, fontWeight: "700", color: "#1e293b", marginBottom: 8 }}>
+                {item.subjectCode ? `${item.subjectCode} - ` : ""}
+                {item.subjectName}
+              </Text>
               <View style={{ backgroundColor: "#f8fafc", padding: 12, borderRadius: 12 }}>
-                <Text style={{ fontSize: 12, color: "#334155" }}><Text style={{ fontWeight: "600" }}>Phòng: </Text>{item.room}</Text>
-                <Text style={{ fontSize: 12, color: "#334155", marginTop: 2 }}><Text style={{ fontWeight: "600" }}>Giảng viên: </Text>{item.lecturer}</Text>
+                <Text style={{ fontSize: 12, color: "#334155" }}>
+                  <Text style={{ fontWeight: "600" }}>Lớp: </Text>{item.classGroup}
+                </Text>
+                <Text style={{ fontSize: 12, color: "#334155", marginTop: 2 }}>
+                  <Text style={{ fontWeight: "600" }}>Phòng: </Text>{item.room}
+                </Text>
+                <Text style={{ fontSize: 12, color: "#334155", marginTop: 2 }}>
+                  <Text style={{ fontWeight: "600" }}>Giảng viên: </Text>{item.lecturer}
+                </Text>
               </View>
             </View>
           )}

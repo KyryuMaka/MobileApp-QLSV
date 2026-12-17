@@ -1,16 +1,31 @@
-import React from "react";
-import { View, Text, Image, ScrollView } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, Image, ScrollView, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { MOCK_STUDENTS } from "../data/mockStudents";
+import { fetchStudentById } from "../services/api";
 import BarcodeView from "../components/BarcodeView";
 
 export default function StudentIdCardScreen() {
   const { user } = useAuth();
+  const [currentStudent, setCurrentStudent] = useState(null);
 
-  const currentStudent =
-    MOCK_STUDENTS.find((s) => s.studentCode === user?.studentCode) ||
-    MOCK_STUDENTS[0];
+  useEffect(() => {
+    let mounted = true;
+    fetchStudentById(user?.studentId || user?.studentCode || "stu1").then((data) => {
+      if (mounted) setCurrentStudent(data);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.studentId, user?.studentCode]);
+
+  if (!currentStudent) {
+    return (
+      <View className="flex-1 bg-slate-100 items-center justify-center">
+        <ActivityIndicator size="large" color="#2563eb" />
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -84,12 +99,12 @@ export default function StudentIdCardScreen() {
                 Khóa học / Academic Year
               </Text>
               <Text className="text-xs font-semibold text-slate-700">
-                {currentStudent.courseYear} (2022 - 2026)
+                {currentStudent.courseYear}
               </Text>
             </View>
           </View>
 
-          {/* VÙNG MÃ VẠCH (GỌI TỪ COMPONENT ĐỘC LẬP) */}
+          {/* VÙNG MÃ VẠCH */}
           <View className="bg-slate-50 p-3 rounded-2xl border border-slate-100 items-center justify-center">
             <BarcodeView
               value={currentStudent.studentCode}

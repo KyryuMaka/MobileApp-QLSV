@@ -116,6 +116,17 @@ export default function LoginScreen() {
           </Text>
           <View className="space-y-2">
             <TouchableOpacity
+              onPress={() => fillQuickAccount("superadmin", "123")}
+              className="bg-purple-50 border border-purple-200 py-2.5 px-4 rounded-xl flex-row items-center justify-between mb-2"
+            >
+              <Text className="text-xs font-semibold text-purple-900">
+                0. Quản trị Hệ thống / IT{" "}
+                <Text className="text-purple-700 font-bold">(superadmin)</Text>
+              </Text>
+              <Ionicons name="key" size={16} color="#7c3aed" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={() => fillQuickAccount("admin", "123")}
               className="bg-slate-100 py-2.5 px-4 rounded-xl flex-row items-center justify-between mb-2"
             >

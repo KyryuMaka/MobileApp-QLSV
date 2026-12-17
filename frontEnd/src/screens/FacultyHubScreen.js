@@ -1,9 +1,32 @@
 import React from "react";
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../services/api";
 
 export default function FacultyHubScreen({ navigation }) {
+  const { user } = useAuth();
+  const canManageRoles = hasPermission(user?.role, "system.manage_roles");
+
   const MENU_ITEMS = [
+    ...(canManageRoles
+      ? [
+          {
+            title: "Quản Trị IT & Quyền",
+            desc: "Cấp vai trò, khóa tài khoản & nhật ký hệ thống",
+            icon: "shield-checkmark",
+            color: "bg-purple-700",
+            screen: "RoleManagementScreen",
+          },
+        ]
+      : []),
+    {
+      title: "Lớp Sinh Hoạt & CVHT",
+      desc: "Danh sách lớp, ngành học & cố vấn học tập",
+      icon: "people-circle",
+      color: "bg-sky-600",
+      screen: "ClassManagementScreen",
+    },
     {
       title: "Báo Cáo & Phân Tích",
       desc: "Phân tích GPA, ĐRL, học phí & việc làm",

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,52 +6,82 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
+import { fetchClasses, createStudent, updateStudent } from "../services/api";
 
 export default function StudentFormScreen({ route, navigation }) {
   const { mode = "create", student = {} } = route.params || {};
 
+  const [classes, setClasses] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+
   const [form, setForm] = useState({
     studentCode: student.studentCode || "",
     fullName: student.fullName || "",
+    dob: student.dob || "2004-01-01",
     email: student.email || "",
     phone: student.phone || "",
-    major: student.major || "",
-    courseYear: student.courseYear || "",
+    classId: student.classId || "cls1",
     status: student.status || "active",
   });
+
+  useEffect(() => {
+    fetchClasses().then((data) => {
+      setClasses(data);
+      if (!student.classId && data.length > 0) {
+        setForm((prev) => ({ ...prev, classId: data[0].id }));
+      }
+    });
+  }, []);
 
   const handleChange = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.studentCode.trim() || !form.fullName.trim()) {
       Alert.alert("Lỗi", "Mã sinh viên và họ tên không được để trống!");
       return;
     }
 
-    // Sau này sẽ gọi API POST hoặc PUT ở đây
-    Alert.alert("Thành công", mode === "create" ? "Thêm mới thành công!" : "Cập nhật thành công!", [
-      { text: "OK", onPress: () => navigation.goBack() },
-    ]);
+    setSubmitting(true);
+    try {
+      if (mode === "create") {
+        await createStudent(form);
+      } else {
+        await updateStudent(student.id, form);
+      }
+      Alert.alert(
+        "Thành công",
+        mode === "create" ? "Đã thêm sinh viên mới!" : "Đã cập nhật hồ sơ sinh viên!",
+        [{ text: "OK", onPress: () => navigation.goBack() }]
+      );
+    } catch (err) {
+      Alert.alert("Lỗi", "Không thể lưu thông tin sinh viên.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <ScrollView className="flex-1 bg-slate-50 p-4">
-      <View className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-4">
+      <View className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
         {/* Mã sinh viên */}
         <View className="mb-3">
           <Text className="text-xs font-semibold text-slate-600 mb-1">
             Mã sinh viên <Text className="text-red-500">*</Text>
           </Text>
           <TextInput
-            placeholder="VD: SV001"
+            placeholder="VD: SV007"
             value={form.studentCode}
             onChangeText={(t) => handleChange("studentCode", t)}
             editable={mode === "create"}
+            autoCapitalize="characters"
             className={`border rounded-xl px-3 py-2.5 text-sm ${
-              mode === "create" ? "border-slate-200 bg-white" : "border-slate-100 bg-slate-50 text-slate-500"
+              mode === "create"
+                ? "border-slate-200 bg-white"
+                : "border-slate-100 bg-slate-50 text-slate-500"
             }`}
           />
         </View>
@@ -69,24 +99,43 @@ export default function StudentFormScreen({ route, navigation }) {
           />
         </View>
 
-        {/* Ngành học */}
+        {/* Chọn Lớp sinh hoạt (FK -> classes.id) */}
         <View className="mb-3">
-          <Text className="text-xs font-semibold text-slate-600 mb-1">Ngành học</Text>
-          <TextInput
-            placeholder="VD: Công nghệ thông tin"
-            value={form.major}
-            onChangeText={(t) => handleChange("major", t)}
-            className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white"
-          />
+          <Text className="text-xs font-semibold text-slate-600 mb-2">
+            Lớp sinh hoạt (Ngành & Khóa)
+          </Text>
+          {classes.map((cls) => {
+            const active = form.classId === cls.id;
+            return (
+              <TouchableOpacity
+                key={cls.id}
+                onPress={() => handleChange("classId", cls.id)}
+                className={`p-3 rounded-xl mb-2 border ${
+                  active ? "bg-blue-50 border-blue-600" : "bg-white border-slate-200"
+                }`}
+              >
+                <Text
+                  className={`text-xs font-bold ${
+                    active ? "text-blue-700" : "text-slate-700"
+                  }`}
+                >
+                  {cls.className} • {cls.major}
+                </Text>
+                <Text className="text-[11px] text-slate-500 mt-0.5">
+                  {cls.courseYear} • CVHT: {cls.advisor}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* Khóa học */}
+        {/* Ngày sinh */}
         <View className="mb-3">
-          <Text className="text-xs font-semibold text-slate-600 mb-1">Khóa học</Text>
+          <Text className="text-xs font-semibold text-slate-600 mb-1">Ngày sinh</Text>
           <TextInput
-            placeholder="VD: K20"
-            value={form.courseYear}
-            onChangeText={(t) => handleChange("courseYear", t)}
+            placeholder="YYYY-MM-DD (VD: 2004-05-14)"
+            value={form.dob}
+            onChangeText={(t) => handleChange("dob", t)}
             className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white"
           />
         </View>
@@ -95,8 +144,9 @@ export default function StudentFormScreen({ route, navigation }) {
         <View className="mb-3">
           <Text className="text-xs font-semibold text-slate-600 mb-1">Email</Text>
           <TextInput
-            placeholder="VD: an.nguyen@example.com"
+            placeholder="VD: an.nv@university.edu.vn"
             keyboardType="email-address"
+            autoCapitalize="none"
             value={form.email}
             onChangeText={(t) => handleChange("email", t)}
             className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white"
@@ -118,7 +168,7 @@ export default function StudentFormScreen({ route, navigation }) {
         {/* Trạng thái sinh viên */}
         <View className="mb-2">
           <Text className="text-xs font-semibold text-slate-600 mb-2">Trạng thái</Text>
-          <View className="flex-row space-x-2">
+          <View className="flex-row">
             {[
               { key: "active", label: "Đang học" },
               { key: "on_leave", label: "Bảo lưu" },
@@ -149,11 +199,16 @@ export default function StudentFormScreen({ route, navigation }) {
       {/* Submit Button */}
       <TouchableOpacity
         onPress={handleSubmit}
+        disabled={submitting}
         className="bg-blue-600 rounded-xl py-4 items-center justify-center mt-5 mb-10 shadow-md shadow-blue-500/30"
       >
-        <Text className="text-white font-bold text-base">
-          {mode === "create" ? "Thêm sinh viên" : "Lưu thay đổi"}
-        </Text>
+        {submitting ? (
+          <ActivityIndicator color="#ffffff" />
+        ) : (
+          <Text className="text-white font-bold text-base">
+            {mode === "create" ? "Thêm sinh viên" : "Lưu thay đổi"}
+          </Text>
+        )}
       </TouchableOpacity>
     </ScrollView>
   );

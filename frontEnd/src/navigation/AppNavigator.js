@@ -13,6 +13,8 @@ import StudentListScreen from "../screens/StudentListScreen";
 import StudentDetailScreen from "../screens/StudentDetailScreen";
 import StudentFormScreen from "../screens/StudentFormScreen";
 import FacultyHubScreen from "../screens/FacultyHubScreen";
+import ClassManagementScreen from "../screens/ClassManagementScreen";
+import RoleManagementScreen from "../screens/RoleManagementScreen";
 import WarningScreen from "../screens/WarningScreen";
 import AnalyticsDashboardScreen from "../screens/AnalyticsDashboardScreen";
 import StudentHomeScreen from "../screens/StudentHomeScreen";
@@ -41,7 +43,13 @@ function AdminStudentStack() {
     >
       <Stack.Screen name="StudentList" component={StudentListScreen} options={{ title: "Khoa CNTT - Sinh Viên" }} />
       <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Hồ Sơ Sinh Viên" }} />
-      <Stack.Screen name="StudentForm" component={StudentFormScreen} options={({ route }) => ({ title: route.params?.mode === "edit" ? "Sửa Hồ Sơ" : "Thêm Sinh Viên" })} />
+      <Stack.Screen
+        name="StudentForm"
+        component={StudentFormScreen}
+        options={({ route }) => ({
+          title: route.params?.mode === "edit" ? "Sửa Hồ Sơ" : "Thêm Sinh Viên",
+        })}
+      />
     </Stack.Navigator>
   );
 }
@@ -60,6 +68,7 @@ function StudentPortalStack() {
       <Stack.Screen name="StudentHome" component={StudentHomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Học Vụ & Bảng Điểm" }} />
       <Stack.Screen name="StudentIdCard" component={StudentIdCardScreen} options={{ title: "Thẻ Sinh Viên Điện Tử" }} />
+      <Stack.Screen name="StudentRequests" component={RequestsScreen} options={{ title: "Đơn Từ Học Vụ Của Tôi" }} />
     </Stack.Navigator>
   );
 }
@@ -76,6 +85,8 @@ function HubStack() {
       }}
     >
       <Stack.Screen name="FacultyHub" component={FacultyHubScreen} options={{ title: "Tiện Ích & Nghiệp Vụ Khoa" }} />
+      <Stack.Screen name="RoleManagementScreen" component={RoleManagementScreen} options={{ title: "Quản Trị IT & Phân Quyền" }} />
+      <Stack.Screen name="ClassManagementScreen" component={ClassManagementScreen} options={{ title: "Lớp Sinh Hoạt & CVHT" }} />
       <Stack.Screen name="AnalyticsDashboardScreen" component={AnalyticsDashboardScreen} options={{ title: "Trung Tâm Báo Cáo & Phân Tích" }} />
       <Stack.Screen name="ScheduleScreen" component={ScheduleScreen} options={{ title: "Lịch Học & Lịch Giảng Dạy" }} />
       <Stack.Screen name="ThesesScreen" component={ThesisScreen} options={{ title: "Khóa Luận Tốt Nghiệp" }} />
@@ -89,7 +100,7 @@ function HubStack() {
   );
 }
 
-// 4. Tab Sinh viên - Đặt TRỰC TIẾP ScheduleScreen, KHÔNG bọc thêm Stack nữa
+// 4. Tab Sinh viên
 function StudentTabNavigator() {
   return (
     <Tab.Navigator
@@ -200,7 +211,7 @@ function AdminTabNavigator() {
   );
 }
 
-// 6. Navigation Gốc DUY NHẤT: Bọc Tab bằng StackScreen tĩnh
+// 6. Navigation Gốc DUY NHẤT
 export default function AppNavigator() {
   const { user } = useAuth();
 

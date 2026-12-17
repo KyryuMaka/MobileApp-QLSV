@@ -1,0 +1,392 @@
+import React, { useState, useEffect } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Switch,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../context/AuthContext";
+import {
+  hasPermission,
+  fetchUsers,
+  updateUserRole,
+  toggleUserActive,
+  resetUserPassword,
+  fetchRolePermissions,
+  toggleRolePermission,
+  fetchAuditLogs,
+} from "../services/api";
+
+const ROLE_OPTIONS = [
+  { key: "super_admin", label: "Super Admin (IT)", color: "bg-purple-100", text: "text-purple-700" },
+  { key: "admin", label: "Admin (BCN Khoa)", color: "bg-blue-100", text: "text-blue-700" },
+  { key: "lecturer", label: "Giảng viên / CVHT", color: "bg-indigo-100", text: "text-indigo-700" },
+  { key: "student", label: "Sinh viên", color: "bg-emerald-100", text: "text-emerald-700" },
+];
+
+const getRoleMeta = (role) =>
+  ROLE_OPTIONS.find((r) => r.key === role) || {
+    key: role,
+    label: role,
+    color: "bg-slate-100",
+    text: "text-slate-700",
+  };
+
+export default function RoleManagementScreen() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState("users"); // users | permissions | audit
+  const [selectedRoleForMatrix, setSelectedRoleForMatrix] = useState("admin");
+
+  const [users, setUsers] = useState([]);
+  const [permDefs, setPermDefs] = useState([]);
+  const [permMatrix, setPermMatrix] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const canManage = hasPermission(user?.role, "system.manage_roles");
+
+  const loadAll = async () => {
+    try {
+      const [uList, rbac, logs] = await Promise.all([
+        fetchUsers(),
+        fetchRolePermissions(),
+        fetchAuditLogs(),
+      ]);
+      setUsers(uList);
+      setPermDefs(rbac.definitions);
+      setPermMatrix(rbac.matrix);
+      setAuditLogs(logs);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  if (!canManage) {
+    return (
+      <View className="flex-1 bg-slate-50 items-center justify-center p-6">
+        <Ionicons name="lock-closed" size={44} color="#94a3b8" />
+        <Text className="text-base font-bold text-slate-700 mt-3">
+          Không có quyền truy cập
+        </Text>
+        <Text className="text-xs text-slate-500 text-center mt-1">
+          Chức năng quản trị tài khoản & phân quyền chỉ dành cho Super Admin (Phòng IT).
+        </Text>
+      </View>
+    );
+  }
+
+  const handleChangeRole = async (targetUser, newRole) => {
+    if (targetUser.role === newRole) return;
+    const res = await updateUserRole(targetUser.id, newRole, user?.id);
+    if (!res.success) {
+      Alert.alert("Bị chặn", res.message);
+      return;
+    }
+    loadAll();
+  };
+
+  const handleToggleLock = (targetUser) => {
+    Alert.alert(
+      targetUser.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản",
+      `Bạn muốn ${targetUser.isActive ? "khóa" : "mở khóa"} tài khoản "${targetUser.username}"?`,
+      [
+        { text: "Hủy" },
+        {
+          text: "Xác nhận",
+          onPress: async () => {
+            const res = await toggleUserActive(targetUser.id, user?.id);
+            if (!res.success) {
+              Alert.alert("Bị chặn", res.message);
+              return;
+            }
+            loadAll();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleResetPassword = (targetUser) => {
+    Alert.alert(
+      "Đặt lại mật khẩu",
+      `Đặt lại mật khẩu cho "${targetUser.username}" về mặc định (123)?`,
+      [
+        { text: "Hủy" },
+        {
+          text: "Đặt lại",
+          onPress: async () => {
+            await resetUserPassword(targetUser.id, "123", user?.id);
+            Alert.alert("Thành công", `Mật khẩu của ${targetUser.username} đã đặt về "123".`);
+            loadAll();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleTogglePermission = async (permissionKey) => {
+    const res = await toggleRolePermission(selectedRoleForMatrix, permissionKey, user?.id);
+    if (!res.success) {
+      Alert.alert("Thông báo", res.message);
+      return;
+    }
+    loadAll();
+  };
+
+  if (loading) {
+    return (
+      <View className="flex-1 bg-slate-50 items-center justify-center">
+        <ActivityIndicator size="large" color="#7c3aed" />
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-1 bg-slate-50">
+      {/* Header banner IT */}
+      <View className="bg-slate-900 px-4 py-4">
+        <View className="flex-row items-center">
+          <View className="w-10 h-10 bg-purple-600 rounded-xl items-center justify-center mr-3">
+            <Ionicons name="shield-checkmark" size={22} color="#ffffff" />
+          </View>
+          <View className="flex-1">
+            <Text className="text-white font-bold text-sm">
+              Trung Tâm Quản Trị IT & Phân Quyền (RBAC)
+            </Text>
+            <Text className="text-slate-400 text-[11px] mt-0.5">
+              Cấp vai trò, khóa/mở tài khoản, bật tắt quyền & truy vết hệ thống
+            </Text>
+          </View>
+        </View>
+
+        {/* 3 Tab nội bộ */}
+        <View className="flex-row bg-slate-800 p-1 rounded-xl mt-3">
+          {[
+            { key: "users", label: "Tài khoản", icon: "people-outline" },
+            { key: "permissions", label: "Ma trận quyền", icon: "options-outline" },
+            { key: "audit", label: "Nhật ký IT", icon: "time-outline" },
+          ].map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => setActiveTab(tab.key)}
+                className={`flex-1 flex-row items-center justify-center py-2 rounded-lg ${
+                  active ? "bg-purple-600" : ""
+                }`}
+              >
+                <Ionicons
+                  name={tab.icon}
+                  size={14}
+                  color={active ? "#ffffff" : "#94a3b8"}
+                />
+                <Text
+                  className={`text-xs font-bold ml-1 ${
+                    active ? "text-white" : "text-slate-400"
+                  }`}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+        {/* TAB 1: QUẢN LÝ TÀI KHOẢN & ĐỔI VAI TRÒ */}
+        {activeTab === "users" &&
+          users.map((u) => {
+            const roleMeta = getRoleMeta(u.role);
+            const isSelf = u.id === user?.id;
+            return (
+              <View
+                key={u.id}
+                className="bg-white p-4 rounded-2xl mb-3 border border-slate-100 shadow-sm"
+              >
+                <View className="flex-row items-start justify-between">
+                  <View className="flex-1 pr-2">
+                    <View className="flex-row items-center">
+                      <Text className="text-sm font-bold text-slate-800">{u.name}</Text>
+                      {isSelf && (
+                        <Text className="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded ml-1.5">
+                          Bạn
+                        </Text>
+                      )}
+                    </View>
+                    <Text className="text-xs text-slate-500 mt-0.5">
+                      Username: <Text className="font-bold text-slate-700">{u.username}</Text>
+                    </Text>
+                  </View>
+
+                  <View className={`px-2.5 py-1 rounded-full ${roleMeta.color}`}>
+                    <Text className={`text-[10px] font-bold ${roleMeta.text}`}>
+                      {roleMeta.label}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Chọn vai trò nhanh */}
+                <Text className="text-[11px] font-semibold text-slate-400 uppercase mt-3 mb-1.5">
+                  Điều chỉnh vai trò
+                </Text>
+                <View className="flex-row flex-wrap">
+                  {ROLE_OPTIONS.map((opt) => {
+                    const selected = u.role === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => handleChangeRole(u, opt.key)}
+                        className={`px-2.5 py-1.5 rounded-lg mr-1.5 mb-1.5 border ${
+                          selected
+                            ? "bg-purple-600 border-purple-600"
+                            : "bg-slate-50 border-slate-200"
+                        }`}
+                      >
+                        <Text
+                          className={`text-[11px] font-semibold ${
+                            selected ? "text-white" : "text-slate-600"
+                          }`}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Hành động khóa / reset mật khẩu */}
+                <View className="flex-row mt-2.5 pt-2.5 border-t border-slate-100">
+                  <TouchableOpacity
+                    onPress={() => handleToggleLock(u)}
+                    className={`flex-1 py-2 rounded-xl flex-row items-center justify-center mr-2 border ${
+                      u.isActive
+                        ? "bg-rose-50 border-rose-200"
+                        : "bg-emerald-50 border-emerald-200"
+                    }`}
+                  >
+                    <Ionicons
+                      name={u.isActive ? "lock-closed-outline" : "lock-open-outline"}
+                      size={14}
+                      color={u.isActive ? "#e11d48" : "#059669"}
+                    />
+                    <Text
+                      className={`text-xs font-bold ml-1 ${
+                        u.isActive ? "text-rose-600" : "text-emerald-700"
+                      }`}
+                    >
+                      {u.isActive ? "Khóa tài khoản" : "Mở khóa"}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleResetPassword(u)}
+                    className="flex-1 py-2 rounded-xl flex-row items-center justify-center bg-slate-100"
+                  >
+                    <Ionicons name="key-outline" size={14} color="#475569" />
+                    <Text className="text-xs font-bold text-slate-700 ml-1">
+                      Reset mật khẩu
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })}
+
+        {/* TAB 2: MA TRẬN QUYỀN CHI TIẾT (RBAC) */}
+        {activeTab === "permissions" && (
+          <View>
+            <Text className="text-xs text-slate-500 mb-2">
+              Chọn vai trò để bật/tắt quyền thao tác (áp dụng ngay trên toàn ứng dụng):
+            </Text>
+            <View className="flex-row flex-wrap mb-3">
+              {ROLE_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.key}
+                  onPress={() => setSelectedRoleForMatrix(opt.key)}
+                  className={`px-3 py-1.5 rounded-full mr-2 mb-2 ${
+                    selectedRoleForMatrix === opt.key ? "bg-purple-600" : "bg-white border border-slate-200"
+                  }`}
+                >
+                  <Text
+                    className={`text-xs font-bold ${
+                      selectedRoleForMatrix === opt.key ? "text-white" : "text-slate-600"
+                    }`}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+              {permDefs.map((perm, idx) => {
+                const rule = permMatrix.find(
+                  (rp) =>
+                    rp.role === selectedRoleForMatrix &&
+                    rp.permissionKey === perm.key
+                );
+                const enabled =
+                  selectedRoleForMatrix === "super_admin"
+                    ? true
+                    : Boolean(rule?.allowed);
+                return (
+                  <View
+                    key={perm.key}
+                    className={`px-4 py-3 flex-row items-center justify-between ${
+                      idx > 0 ? "border-t border-slate-100" : ""
+                    }`}
+                  >
+                    <View className="flex-1 pr-3">
+                      <Text className="text-xs font-bold text-slate-800">{perm.label}</Text>
+                      <Text className="text-[11px] text-slate-400 mt-0.5">
+                        {perm.group} • {perm.key}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={enabled}
+                      disabled={selectedRoleForMatrix === "super_admin"}
+                      onValueChange={() => handleTogglePermission(perm.key)}
+                      trackColor={{ false: "#e2e8f0", true: "#a855f7" }}
+                      thumbColor="#ffffff"
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {/* TAB 3: NHẬT KÝ HỆ THỐNG (AUDIT LOGS) */}
+        {activeTab === "audit" &&
+          auditLogs.map((log) => (
+            <View
+              key={log.id}
+              className="bg-white p-3.5 rounded-2xl mb-2.5 border border-slate-100 shadow-sm"
+            >
+              <View className="flex-row items-center justify-between mb-1">
+                <Text className="text-[10px] font-extrabold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
+                  {log.action}
+                </Text>
+                <Text className="text-[11px] text-slate-400">{log.createdAt}</Text>
+              </View>
+              <Text className="text-xs font-semibold text-slate-800 mt-1">
+                {log.detail}
+              </Text>
+              <Text className="text-[11px] text-slate-400 mt-1">
+                Thực hiện bởi: {log.actorName} ({log.actorUsername})
+              </Text>
+            </View>
+          ))}
+      </ScrollView>
+    </View>
+  );
+}
