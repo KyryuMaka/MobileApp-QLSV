@@ -2,8 +2,16 @@ import React, { useRef, useEffect, useState } from "react";
 import { TextInput, Platform } from "react-native";
 
 /**
- * AppTextInput: Hỗ trợ gõ Tiếng Việt (Telex / VNI) mượt mà trên mọi nền tảng
- * (đặc biệt khắc phục lỗi mất dấu / nhảy con trỏ của controlled TextInput trên iOS Fabric).
+ * AppTextInput: Hỗ trợ gõ Tiếng Việt (Telex / VNI) mượt mà trên iOS & Android.
+ *
+ * Hai nguyên nhân gốc khiến React Native Fabric trên iOS không gõ được Telex:
+ * 1. Đặt `autoCorrect={false}` -> iOS gán `UITextAutocorrectionTypeNo`, TẮT LUÔN bộ gõ Telex
+ *    tích hợp của Apple (gõ "aa" ra "aa" thay vì "â"). Do đó KHÔNG được ép `autoCorrect={false}`
+ *    làm mặc định, mà để mặc định hệ thống (`UITextAutocorrectionTypeDefault`).
+ * 2. Truyền `value` (hoặc `defaultValue` thay đổi theo từng phím) -> RN Fabric truyền `text` mới
+ *    xuống `RCTTextInputComponentView` và ghi đè `attributedText`, cắt đứt phiên ghép dấu Telex.
+ *    Giải pháp: đóng băng `defaultValue` trong `mountState.initialText` suốt lúc người dùng đang gõ,
+ *    chỉ đồng bộ lại khi `value` thay đổi từ code (xóa tìm kiếm, mở Modal sửa mục khác, reset form).
  */
 export default function AppTextInput({
   value,
@@ -13,17 +21,21 @@ export default function AppTextInput({
   onBlur,
   controlled = false,
   keyboardType = "default",
-  autoCorrect = false,
-  spellCheck = false,
+  autoCorrect,
+  spellCheck,
   editable = true,
   ...rest
 }) {
   const inputRef = useRef(null);
   const lastTextRef = useRef(value ?? defaultValue ?? "");
   const isFocusedRef = useRef(false);
-  const [syncKey, setSyncKey] = useState(0);
 
-  // Các ô số / định dạng mặt nạ (ngày sinh, SĐT) hoặc ô chỉ đọc / Web dùng controlled trực tiếp
+  const [mountState, setMountState] = useState(() => ({
+    key: 0,
+    initialText: value ?? defaultValue ?? "",
+  }));
+
+  // Chỉ dùng controlled cho ô chỉ đọc, Web, hoặc ô số/mặt nạ tự định dạng (ngày sinh, SĐT)
   const shouldUseControlled =
     controlled ||
     !editable ||
@@ -34,22 +46,24 @@ export default function AppTextInput({
     keyboardType === "phone-pad";
 
   useEffect(() => {
-    if (shouldUseControlled) return;
+    if (shouldUseControlled) {
+      lastTextRef.current = value ?? "";
+      return;
+    }
     const incoming = value ?? "";
     if (incoming !== lastTextRef.current) {
       lastTextRef.current = incoming;
-      if (incoming === "") {
+      if (incoming === "" && isFocusedRef.current) {
+        // Xóa nhanh nội dung khi đang focus (VD: bấm nút X ở thanh tìm kiếm) mà không ẩn bàn phím
         if (inputRef.current?.clear) {
           inputRef.current.clear();
         }
-        if (!isFocusedRef.current) {
-          setSyncKey((k) => k + 1);
-        }
-      } else if (!isFocusedRef.current) {
-        // Đồng bộ an toàn trên React Native Fabric khi đổi giá trị từ code (mở Modal sửa, điền nhanh, ...)
-        setSyncKey((k) => k + 1);
-      } else if (inputRef.current?.setNativeProps) {
-        inputRef.current.setNativeProps({ text: incoming });
+      } else {
+        // Đồng bộ an toàn khi code đổi giá trị (mở modal sửa, điền tự động, reset form)
+        setMountState((prev) => ({
+          key: prev.key + 1,
+          initialText: incoming,
+        }));
       }
     }
   }, [value, shouldUseControlled]);
@@ -71,6 +85,11 @@ export default function AppTextInput({
     if (onBlur) onBlur(e);
   };
 
+  // Chỉ truyền autoCorrect / spellCheck khi màn hình chủ động chỉ định (VD: ô mã SV, domain, URL)
+  const imeProps = {};
+  if (autoCorrect !== undefined) imeProps.autoCorrect = autoCorrect;
+  if (spellCheck !== undefined) imeProps.spellCheck = spellCheck;
+
   if (shouldUseControlled) {
     return (
       <TextInput
@@ -81,8 +100,7 @@ export default function AppTextInput({
         onFocus={handleFocus}
         onBlur={handleBlur}
         keyboardType={keyboardType}
-        autoCorrect={autoCorrect}
-        spellCheck={spellCheck}
+        {...imeProps}
         {...rest}
       />
     );
@@ -90,16 +108,15 @@ export default function AppTextInput({
 
   return (
     <TextInput
-      key={syncKey}
+      key={mountState.key}
       ref={inputRef}
-      defaultValue={value ?? defaultValue ?? ""}
+      defaultValue={mountState.initialText}
       editable={editable}
       onChangeText={handleChangeText}
       onFocus={handleFocus}
       onBlur={handleBlur}
       keyboardType={keyboardType}
-      autoCorrect={autoCorrect}
-      spellCheck={spellCheck}
+      {...imeProps}
       {...rest}
     />
   );
