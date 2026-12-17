@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Modal,
+  TextInput,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,6 +15,9 @@ import { useAuth } from "../context/AuthContext";
 import {
   hasPermission,
   fetchUsers,
+  fetchStudents,
+  fetchLecturers,
+  createUser,
   updateUserRole,
   toggleUserActive,
   resetUserPassword,
@@ -46,6 +51,17 @@ export default function RoleManagementScreen() {
   const [permMatrix, setPermMatrix] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Modal Tạo tài khoản mới
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [allStudents, setAllStudents] = useState([]);
+  const [allLecturers, setAllLecturers] = useState([]);
+  const [newRole, setNewRole] = useState("student");
+  const [newUsername, setNewUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("123");
+  const [newDisplayName, setNewDisplayName] = useState("");
+  const [linkedStudentId, setLinkedStudentId] = useState(null);
+  const [linkedLecturerId, setLinkedLecturerId] = useState(null);
 
   const canManage = hasPermission(user?.role, "system.manage_roles");
 
@@ -141,6 +157,40 @@ export default function RoleManagementScreen() {
     loadAll();
   };
 
+  const openCreateAccountModal = async () => {
+    const [stus, lecs] = await Promise.all([fetchStudents(), fetchLecturers()]);
+    setAllStudents(stus);
+    setAllLecturers(lecs);
+    setNewRole("student");
+    setNewUsername("");
+    setNewPassword("123");
+    setNewDisplayName("");
+    setLinkedStudentId(null);
+    setLinkedLecturerId(null);
+    setCreateModalVisible(true);
+  };
+
+  const handleCreateAccount = async () => {
+    const res = await createUser(
+      {
+        username: newUsername,
+        password: newPassword,
+        role: newRole,
+        studentId: newRole === "student" ? linkedStudentId : null,
+        lecturerId: newRole === "lecturer" || newRole === "admin" ? linkedLecturerId : null,
+        displayName: newDisplayName,
+      },
+      user?.id
+    );
+    if (!res.success) {
+      Alert.alert("Không thể tạo tài khoản", res.message);
+      return;
+    }
+    setCreateModalVisible(false);
+    Alert.alert("Thành công", `Đã cấp tài khoản "${res.user.username}" (${res.user.role})!`);
+    loadAll();
+  };
+
   if (loading) {
     return (
       <View className="flex-1 bg-slate-50 items-center justify-center">
@@ -212,8 +262,29 @@ export default function RoleManagementScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
         {/* TAB 1: QUẢN LÝ TÀI KHOẢN & ĐỔI VAI TRÒ */}
-        {activeTab === "users" &&
-          users.map((u) => {
+        {activeTab === "users" && (
+          <View>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={openCreateAccountModal}
+              style={{
+                backgroundColor: "#7c3aed",
+                paddingVertical: 13,
+                paddingHorizontal: 16,
+                borderRadius: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                marginBottom: 12,
+              }}
+            >
+              <Ionicons name="person-add" size={18} color="#ffffff" />
+              <Text style={{ color: "#ffffff", fontWeight: "800", fontSize: 13, marginLeft: 8 }}>
+                Tạo Tài Khoản Mới (Cấp cho SV / GV / IT)
+              </Text>
+            </TouchableOpacity>
+
+            {users.map((u) => {
             const roleMeta = getRoleMeta(u.role);
             const isSelf = u.id === user?.id;
             return (
@@ -309,6 +380,8 @@ export default function RoleManagementScreen() {
               </View>
             );
           })}
+          </View>
+        )}
 
         {/* TAB 2: MA TRẬN QUYỀN CHI TIẾT (RBAC) */}
         {activeTab === "permissions" && (
@@ -437,6 +510,244 @@ export default function RoleManagementScreen() {
             </View>
           ))}
       </ScrollView>
+
+      {/* Modal Tạo Tài Khoản Mới */}
+      <Modal
+        visible={createModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCreateModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <View
+            style={{
+              backgroundColor: "#ffffff",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+              maxHeight: "88%",
+            }}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 12 }}>
+                Cấp Tài Khoản Đăng Nhập Mới
+              </Text>
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Chọn vai trò
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 12 }}>
+                {ROLE_OPTIONS.map((opt) => {
+                  const active = newRole === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      onPress={() => {
+                        setNewRole(opt.key);
+                        setLinkedStudentId(null);
+                        setLinkedLecturerId(null);
+                      }}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        marginRight: 8,
+                        marginBottom: 8,
+                        backgroundColor: active ? "#7c3aed" : "#f1f5f9",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "700",
+                          color: active ? "#ffffff" : "#475569",
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Gắn hồ sơ Sinh viên chưa có tài khoản */}
+              {newRole === "student" && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Liên kết hồ sơ Sinh viên (tự điền MSSV)
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                    {allStudents
+                      .filter((s) => !users.some((u) => u.studentId === s.id))
+                      .map((s) => {
+                        const active = linkedStudentId === s.id;
+                        return (
+                          <TouchableOpacity
+                            key={s.id}
+                            onPress={() => {
+                              setLinkedStudentId(s.id);
+                              setNewUsername(s.studentCode);
+                              setNewDisplayName(s.fullName);
+                            }}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              marginRight: 6,
+                              marginBottom: 6,
+                              borderWidth: 1,
+                              borderColor: active ? "#7c3aed" : "#e2e8f0",
+                              backgroundColor: active ? "#f3e8ff" : "#ffffff",
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: "700",
+                                color: active ? "#6b21a8" : "#334155",
+                              }}
+                            >
+                              {s.studentCode} - {s.fullName}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                  </View>
+                </View>
+              )}
+
+              {/* Gắn hồ sơ Giảng viên chưa có tài khoản */}
+              {(newRole === "lecturer" || newRole === "admin") && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                    Liên kết hồ sơ Giảng viên (tùy chọn)
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                    {allLecturers
+                      .filter((l) => !users.some((u) => u.lecturerId === l.id))
+                      .map((l) => {
+                        const active = linkedLecturerId === l.id;
+                        return (
+                          <TouchableOpacity
+                            key={l.id}
+                            onPress={() => {
+                              setLinkedLecturerId(l.id);
+                              setNewUsername(l.lecturerCode.toLowerCase());
+                              setNewDisplayName(l.displayName);
+                            }}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              marginRight: 6,
+                              marginBottom: 6,
+                              borderWidth: 1,
+                              borderColor: active ? "#7c3aed" : "#e2e8f0",
+                              backgroundColor: active ? "#f3e8ff" : "#ffffff",
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: "700",
+                                color: active ? "#6b21a8" : "#334155",
+                              }}
+                            >
+                              {l.lecturerCode} - {l.displayName}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                  </View>
+                </View>
+              )}
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Tên đăng nhập (Username) *
+              </Text>
+              <TextInput
+                value={newUsername}
+                onChangeText={setNewUsername}
+                autoCapitalize="none"
+                placeholder="VD: SV004 hoặc gv_nam"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 12,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Tên hiển thị (nếu không liên kết hồ sơ)
+              </Text>
+              <TextInput
+                value={newDisplayName}
+                onChangeText={setNewDisplayName}
+                placeholder="VD: Trần Minh IT"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 12,
+                }}
+              />
+
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+                Mật khẩu khởi tạo *
+              </Text>
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Mặc định: 123"
+                style={{
+                  borderWidth: 1,
+                  borderColor: "#cbd5e1",
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  marginBottom: 16,
+                }}
+              />
+
+              <View style={{ flexDirection: "row" }}>
+                <TouchableOpacity
+                  onPress={() => setCreateModalVisible(false)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    backgroundColor: "#f1f5f9",
+                    alignItems: "center",
+                    marginRight: 8,
+                  }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleCreateAccount}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    borderRadius: 12,
+                    backgroundColor: "#7c3aed",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ fontWeight: "700", color: "#ffffff" }}>Tạo tài khoản</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -1,9 +1,9 @@
-import React from "react";
-import { View, Text, TouchableOpacity, ScrollView, Image } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import { View, Text, TouchableOpacity, Image, Animated } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { hasPermission } from "../services/api";
+import { hasPermission, fetchUnreadNotificationCount } from "../services/api";
 
 const getRoleLabel = (role) => {
   if (role === "super_admin") return "Quản trị Hệ thống • IT";
@@ -11,10 +11,54 @@ const getRoleLabel = (role) => {
   return "Giảng viên • Cố vấn học tập";
 };
 
+const HEADER_MAX_HEIGHT = 112;
+const HEADER_MIN_HEIGHT = 60;
+const SCROLL_DISTANCE = 80;
+
 export default function FacultyHubScreen({ navigation }) {
   const { user } = useAuth();
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
   const canViewLecturers = hasPermission(user?.role, "lecturer.view");
+  const [unreadCount, setUnreadCount] = useState(0);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const headerHeight = scrollY.interpolate({
+    inputRange: [0, SCROLL_DISTANCE],
+    outputRange: [HEADER_MAX_HEIGHT, HEADER_MIN_HEIGHT],
+    extrapolate: "clamp",
+  });
+
+  const headerRadius = scrollY.interpolate({
+    inputRange: [0, SCROLL_DISTANCE],
+    outputRange: [24, 14],
+    extrapolate: "clamp",
+  });
+
+  const expandedOpacity = scrollY.interpolate({
+    inputRange: [0, SCROLL_DISTANCE * 0.55],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const expandedTranslateY = scrollY.interpolate({
+    inputRange: [0, SCROLL_DISTANCE],
+    outputRange: [0, -14],
+    extrapolate: "clamp",
+  });
+
+  const collapsedOpacity = scrollY.interpolate({
+    inputRange: [SCROLL_DISTANCE * 0.45, SCROLL_DISTANCE],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  useEffect(() => {
+    const loadUnread = () =>
+      fetchUnreadNotificationCount(user?.id).then(setUnreadCount);
+    const unsubscribe = navigation?.addListener?.("focus", loadUnread);
+    loadUnread();
+    return unsubscribe;
+  }, [navigation, user?.id]);
 
   const MENU_ITEMS = [
     ...(canManageRoles
@@ -55,10 +99,31 @@ export default function FacultyHubScreen({ navigation }) {
     },
     {
       title: "Lịch Học & Lịch Dạy",
-      desc: "Thời khóa biểu tuần các lớp",
+      desc: "Thời khóa biểu theo tuần, tháng, năm",
       icon: "time",
       color: "bg-teal-500",
       screen: "ScheduleScreen",
+    },
+    {
+      title: "Điểm Danh Buổi Học",
+      desc: "Chấm chuyên cần sinh viên theo buổi",
+      icon: "checkbox",
+      color: "bg-teal-700",
+      screen: "AttendanceScreen",
+    },
+    {
+      title: "Lịch Thi Học Kỳ",
+      desc: "Lịch thi giữa kỳ, cuối kỳ & phòng thi",
+      icon: "calendar",
+      color: "bg-pink-600",
+      screen: "ExamScheduleScreen",
+    },
+    {
+      title: unreadCount > 0 ? `Thông Báo (${unreadCount})` : "Hộp Thư Thông Báo",
+      desc: "Gửi thông báo toàn Khoa & xem tin mới",
+      icon: "notifications",
+      color: "bg-orange-500",
+      screen: "NotificationsScreen",
     },
     {
       title: "Khóa Luận Tốt Nghiệp",
@@ -113,25 +178,45 @@ export default function FacultyHubScreen({ navigation }) {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
-      <ScrollView
-        className="flex-1 bg-slate-50"
-        contentContainerStyle={{ paddingBottom: 32 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header gọn: tiêu đề + chạm avatar để mở màn Thông Tin */}
-        <View className="bg-slate-900 px-5 pt-3 pb-6 rounded-b-3xl">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1 pr-3">
-              <View className="flex-row items-center mb-1.5">
+      <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+        {/* Sticky Collapsible Header */}
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 20,
+            height: headerHeight,
+            backgroundColor: "#0f172a",
+            borderBottomLeftRadius: headerRadius,
+            borderBottomRightRadius: headerRadius,
+            overflow: "hidden",
+            paddingHorizontal: 20,
+            justifyContent: "center",
+          }}
+        >
+          {/* Trạng thái mở rộng */}
+          <Animated.View
+            style={{
+              opacity: expandedOpacity,
+              transform: [{ translateY: expandedTranslateY }],
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
                 <Ionicons name="apps" size={14} color="#93c5fd" />
-                <Text className="text-xs font-semibold text-blue-200 ml-1.5">
+                <Text style={{ fontSize: 12, fontWeight: "600", color: "#bfdbfe", marginLeft: 6 }}>
                   {getRoleLabel(user?.role)}
                 </Text>
               </View>
-              <Text className="text-xl font-extrabold text-white">
+              <Text style={{ fontSize: 20, fontWeight: "800", color: "#ffffff" }} numberOfLines={1}>
                 Nghiệp Vụ & Tiện Ích Khoa
               </Text>
-              <Text className="text-xs text-slate-300 mt-0.5">
+              <Text style={{ fontSize: 12, color: "#cbd5e1", marginTop: 2 }} numberOfLines={1}>
                 Điều phối học vụ, rèn luyện, doanh nghiệp & tốt nghiệp
               </Text>
             </View>
@@ -139,26 +224,80 @@ export default function FacultyHubScreen({ navigation }) {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => navigation.navigate("ProfileTab")}
-              className="items-center"
+              style={{ alignItems: "center" }}
             >
               {user?.avatar ? (
                 <Image
                   source={{ uri: user.avatar }}
-                  className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-700"
+                  style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: "#60a5fa", backgroundColor: "#334155" }}
                 />
               ) : (
-                <View className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-800 items-center justify-center">
+                <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: "#60a5fa", backgroundColor: "#1e293b", alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name="person" size={22} color="#93c5fd" />
                 </View>
               )}
-              <Text className="text-[10px] font-semibold text-slate-300 mt-1">
+              <Text style={{ fontSize: 10, fontWeight: "600", color: "#cbd5e1", marginTop: 3 }}>
                 Thông tin
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </Animated.View>
 
-        <View className="p-4">
+          {/* Trạng thái thu gọn khi cuộn xuống */}
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: 20,
+              right: 20,
+              top: 0,
+              bottom: 0,
+              opacity: collapsedOpacity,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 10 }}>
+              <Ionicons name="apps" size={18} color="#93c5fd" />
+              <Text
+                style={{ fontSize: 16, fontWeight: "800", color: "#ffffff", marginLeft: 8 }}
+                numberOfLines={1}
+              >
+                Nghiệp Vụ Khoa
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("ProfileTab")}
+            >
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: "#60a5fa", backgroundColor: "#334155" }}
+                />
+              ) : (
+                <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: "#60a5fa", backgroundColor: "#1e293b", alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="person" size={16} color="#93c5fd" />
+                </View>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
+        </Animated.View>
+
+        <Animated.ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: HEADER_MAX_HEIGHT + 12,
+            paddingHorizontal: 16,
+            paddingBottom: 32,
+          }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
+        >
           <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 ml-1">
             Danh mục phân hệ quản lý
           </Text>
@@ -192,8 +331,8 @@ export default function FacultyHubScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-        </View>
-      </ScrollView>
+        </Animated.ScrollView>
+      </View>
     </SafeAreaView>
   );
 }

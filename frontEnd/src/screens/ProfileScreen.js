@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
-  ScrollView,
+  Animated,
   TouchableOpacity,
   Image,
   Alert,
   Linking,
+  Modal,
+  TextInput,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,6 +19,8 @@ import {
   fetchLecturers,
   fetchRolePermissions,
   hasPermission,
+  changeUserPassword,
+  updateOwnContactInfo,
 } from "../services/api";
 
 const getRoleStyle = (role) => {
@@ -82,12 +86,58 @@ function InfoRow({ icon, label, value, onPress }) {
   return content;
 }
 
+const PROFILE_HEADER_MAX = 200;
+const PROFILE_HEADER_MIN = 64;
+const PROFILE_SCROLL_DISTANCE = 120;
+
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const [studentProfile, setStudentProfile] = useState(null);
   const [lecturerProfile, setLecturerProfile] = useState(null);
   const [activePermissions, setActivePermissions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const headerHeight = scrollY.interpolate({
+    inputRange: [0, PROFILE_SCROLL_DISTANCE],
+    outputRange: [PROFILE_HEADER_MAX, PROFILE_HEADER_MIN],
+    extrapolate: "clamp",
+  });
+
+  const headerRadius = scrollY.interpolate({
+    inputRange: [0, PROFILE_SCROLL_DISTANCE],
+    outputRange: [24, 14],
+    extrapolate: "clamp",
+  });
+
+  const expandedOpacity = scrollY.interpolate({
+    inputRange: [0, PROFILE_SCROLL_DISTANCE * 0.55],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const expandedTranslateY = scrollY.interpolate({
+    inputRange: [0, PROFILE_SCROLL_DISTANCE],
+    outputRange: [0, -24],
+    extrapolate: "clamp",
+  });
+
+  const collapsedOpacity = scrollY.interpolate({
+    inputRange: [PROFILE_SCROLL_DISTANCE * 0.5, PROFILE_SCROLL_DISTANCE],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  // Modal Đổi mật khẩu
+  const [pwdModalVisible, setPwdModalVisible] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  // Modal Cập nhật liên hệ cá nhân (Email & SĐT)
+  const [contactModalVisible, setContactModalVisible] = useState(false);
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
 
   const roleMeta = getRoleStyle(user?.role);
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
@@ -133,6 +183,53 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
+  const handleOpenContactModal = () => {
+    const profile = studentProfile || lecturerProfile;
+    setContactEmail(profile?.email || "");
+    setContactPhone(profile?.phone || "");
+    setContactModalVisible(true);
+  };
+
+  const handleSaveContact = async () => {
+    const res = await updateOwnContactInfo({
+      userId: user?.id,
+      email: contactEmail,
+      phone: contactPhone,
+    });
+    if (!res.success) {
+      Alert.alert("Thông báo", res.message);
+      return;
+    }
+    setContactModalVisible(false);
+    Alert.alert("Thành công", "Đã cập nhật thông tin liên hệ!");
+    loadProfileData();
+  };
+
+  const handleSavePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert("Thiếu thông tin", "Vui lòng nhập đầy đủ các ô mật khẩu.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Lỗi", "Mật khẩu xác nhận không khớp!");
+      return;
+    }
+    const res = await changeUserPassword({
+      userId: user?.id,
+      currentPassword,
+      newPassword,
+    });
+    if (!res.success) {
+      Alert.alert("Đổi mật khẩu thất bại", res.message);
+      return;
+    }
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setPwdModalVisible(false);
+    Alert.alert("Thành công", "Đã đổi mật khẩu tài khoản!");
+  };
+
   if (loading) {
     return (
       <SafeAreaView className="flex-1 bg-slate-50 items-center justify-center" edges={["top"]}>
@@ -143,58 +240,189 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
-      <ScrollView
-        className="flex-1 bg-slate-50"
-        contentContainerStyle={{ paddingBottom: 36 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header Hồ sơ người đang đăng nhập */}
-        <View className="bg-slate-900 px-5 pt-5 pb-7 rounded-b-3xl items-center">
-          {user?.avatar ? (
-            <Image
-              source={{ uri: user.avatar }}
-              className="w-20 h-20 rounded-full border-2 border-blue-400 bg-slate-700 mb-3"
-            />
-          ) : (
-            <View className="w-20 h-20 rounded-full border-2 border-blue-400 bg-slate-800 items-center justify-center mb-3">
-              <Ionicons name="person" size={36} color="#93c5fd" />
-            </View>
-          )}
-
-          <Text className="text-xl font-extrabold text-white text-center">
-            {user?.name || "Người dùng"}
-          </Text>
-          <Text className="text-xs text-slate-400 mt-1">
-            Tài khoản: @{user?.username}
-          </Text>
-
-          <View
+      <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+        {/* Sticky Collapsible Profile Header */}
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 20,
+            height: headerHeight,
+            backgroundColor: "#0f172a",
+            borderBottomLeftRadius: headerRadius,
+            borderBottomRightRadius: headerRadius,
+            overflow: "hidden",
+            justifyContent: "center",
+            paddingHorizontal: 20,
+          }}
+        >
+          {/* Trạng thái mở rộng (căn giữa) */}
+          <Animated.View
             style={{
-              backgroundColor: roleMeta.badgeBg,
-              paddingHorizontal: 14,
-              paddingVertical: 6,
-              borderRadius: 9999,
-              marginTop: 10,
-              flexDirection: "row",
+              opacity: expandedOpacity,
+              transform: [{ translateY: expandedTranslateY }],
               alignItems: "center",
             }}
           >
+            {user?.avatar ? (
+              <Image
+                source={{ uri: user.avatar }}
+                style={{
+                  width: 76,
+                  height: 76,
+                  borderRadius: 38,
+                  borderWidth: 2,
+                  borderColor: "#60a5fa",
+                  backgroundColor: "#334155",
+                  marginBottom: 10,
+                }}
+              />
+            ) : (
+              <View
+                style={{
+                  width: 76,
+                  height: 76,
+                  borderRadius: 38,
+                  borderWidth: 2,
+                  borderColor: "#60a5fa",
+                  backgroundColor: "#1e293b",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginBottom: 10,
+                }}
+              >
+                <Ionicons name="person" size={34} color="#93c5fd" />
+              </View>
+            )}
+
+            <Text
+              style={{ fontSize: 19, fontWeight: "800", color: "#ffffff", textAlign: "center" }}
+              numberOfLines={1}
+            >
+              {user?.name || "Người dùng"}
+            </Text>
+            <Text style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>
+              Tài khoản: @{user?.username}
+            </Text>
+
             <View
               style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: roleMeta.dot,
-                marginRight: 6,
+                backgroundColor: roleMeta.badgeBg,
+                paddingHorizontal: 14,
+                paddingVertical: 5,
+                borderRadius: 9999,
+                marginTop: 8,
+                flexDirection: "row",
+                alignItems: "center",
               }}
-            />
-            <Text style={{ fontSize: 12, fontWeight: "700", color: roleMeta.badgeText }}>
-              {roleMeta.label}
-            </Text>
-          </View>
-        </View>
+            >
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: roleMeta.dot,
+                  marginRight: 6,
+                }}
+              />
+              <Text style={{ fontSize: 12, fontWeight: "700", color: roleMeta.badgeText }}>
+                {roleMeta.label}
+              </Text>
+            </View>
+          </Animated.View>
 
-        <View className="p-4">
+          {/* Trạng thái thu gọn 1 dòng khi cuộn xuống */}
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: 20,
+              right: 20,
+              top: 0,
+              bottom: 0,
+              opacity: collapsedOpacity,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 10 }}>
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    borderWidth: 1.5,
+                    borderColor: "#60a5fa",
+                    marginRight: 10,
+                    backgroundColor: "#334155",
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    borderWidth: 1.5,
+                    borderColor: "#60a5fa",
+                    marginRight: 10,
+                    backgroundColor: "#1e293b",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons name="person" size={18} color="#93c5fd" />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: "800", color: "#ffffff" }} numberOfLines={1}>
+                  {user?.name || "Người dùng"}
+                </Text>
+                <Text style={{ fontSize: 11, color: "#94a3b8" }} numberOfLines={1}>
+                  @{user?.username}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: roleMeta.badgeBg,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 9999,
+              }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: "800", color: roleMeta.badgeText }}>
+                {user?.role === "super_admin"
+                  ? "IT"
+                  : user?.role === "admin"
+                  ? "Admin"
+                  : user?.role === "lecturer"
+                  ? "CVHT"
+                  : "Sinh viên"}
+              </Text>
+            </View>
+          </Animated.View>
+        </Animated.View>
+
+        <Animated.ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: PROFILE_HEADER_MAX + 12,
+            paddingHorizontal: 16,
+            paddingBottom: 36,
+          }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
+        >
           {/* Thông tin chi tiết cho SINH VIÊN */}
           {studentProfile && (
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
@@ -326,6 +554,55 @@ export default function ProfileScreen({ navigation }) {
             )}
           </View>
 
+          {/* Bảo mật & Cập nhật tài khoản */}
+          <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm mb-4">
+            <Text className="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-3">
+              Tài khoản & Bảo mật
+            </Text>
+
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setPwdModalVisible(true)}
+              className="flex-row items-center justify-between py-3 border-b border-slate-100"
+            >
+              <View className="flex-row items-center">
+                <View className="w-9 h-9 rounded-xl bg-blue-50 items-center justify-center mr-3">
+                  <Ionicons name="key-outline" size={18} color="#2563eb" />
+                </View>
+                <View>
+                  <Text className="text-sm font-bold text-slate-800">Đổi mật khẩu</Text>
+                  <Text className="text-[11px] text-slate-400">
+                    Cập nhật mật khẩu đăng nhập tài khoản
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+
+            {(studentProfile || lecturerProfile) && (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={handleOpenContactModal}
+                className="flex-row items-center justify-between pt-3"
+              >
+                <View className="flex-row items-center">
+                  <View className="w-9 h-9 rounded-xl bg-emerald-50 items-center justify-center mr-3">
+                    <Ionicons name="create-outline" size={18} color="#059669" />
+                  </View>
+                  <View>
+                    <Text className="text-sm font-bold text-slate-800">
+                      Cập nhật Email & Số điện thoại
+                    </Text>
+                    <Text className="text-[11px] text-slate-400">
+                      Chỉnh sửa thông tin liên hệ cá nhân
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+          </View>
+
           {/* Nút Đăng xuất cỡ lớn, rõ ràng */}
           <TouchableOpacity
             activeOpacity={0.8}
@@ -337,8 +614,192 @@ export default function ProfileScreen({ navigation }) {
               Đăng xuất tài khoản
             </Text>
           </TouchableOpacity>
+        </Animated.ScrollView>
+      </View>
+
+      {/* Modal Đổi mật khẩu */}
+      <Modal
+        visible={pwdModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPwdModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 14 }}>
+              Đổi Mật Khẩu Tài Khoản
+            </Text>
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Mật khẩu hiện tại
+            </Text>
+            <TextInput
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              secureTextEntry
+              placeholder="Nhập mật khẩu hiện tại..."
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 12,
+              }}
+            />
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Mật khẩu mới
+            </Text>
+            <TextInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              secureTextEntry
+              placeholder="Ít nhất 3 ký tự..."
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 12,
+              }}
+            />
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Xác nhận mật khẩu mới
+            </Text>
+            <TextInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry
+              placeholder="Nhập lại mật khẩu mới..."
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 16,
+              }}
+            />
+
+            <View style={{ flexDirection: "row" }}>
+              <TouchableOpacity
+                onPress={() => setPwdModalVisible(false)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#f1f5f9",
+                  alignItems: "center",
+                  marginRight: 8,
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSavePassword}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#2563eb",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#ffffff" }}>Lưu mật khẩu</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
-      </ScrollView>
+      </Modal>
+
+      {/* Modal Cập nhật Email & Số điện thoại */}
+      <Modal
+        visible={contactModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setContactModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: "#ffffff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 14 }}>
+              Cập Nhật Thông Tin Liên Hệ
+            </Text>
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Email
+            </Text>
+            <TextInput
+              value={contactEmail}
+              onChangeText={setContactEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholder="VD: ten@university.edu.vn"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 12,
+              }}
+            />
+
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#475569", marginBottom: 6 }}>
+              Số điện thoại
+            </Text>
+            <TextInput
+              value={contactPhone}
+              onChangeText={setContactPhone}
+              keyboardType="phone-pad"
+              placeholder="VD: 0901234567"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 16,
+              }}
+            />
+
+            <View style={{ flexDirection: "row" }}>
+              <TouchableOpacity
+                onPress={() => setContactModalVisible(false)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#f1f5f9",
+                  alignItems: "center",
+                  marginRight: 8,
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#475569" }}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSaveContact}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#059669",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#ffffff" }}>Lưu liên hệ</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

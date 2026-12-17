@@ -22,6 +22,13 @@ import {
   hasPermission,
 } from "../services/api";
 
+const STANDARD_CATEGORY_ICON = {
+  english: "language",
+  it: "laptop",
+  defense: "shield-checkmark",
+  pe: "fitness",
+};
+
 export default function StudentDetailScreen({ route, navigation }) {
   const { user } = useAuth();
   const initialStudent = route.params?.student || null;
@@ -469,7 +476,7 @@ export default function StudentDetailScreen({ route, navigation }) {
                     }}
                   >
                     <Ionicons
-                      name={item.icon || "ribbon"}
+                      name={STANDARD_CATEGORY_ICON[item.category] || "ribbon"}
                       size={20}
                       color={item.status === "passed" ? "#059669" : "#d97706"}
                     />

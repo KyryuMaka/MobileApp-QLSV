@@ -1,6 +1,7 @@
-// Barrel export toàn bộ 21 bảng tĩnh (mỗi file = 1 table có PK/FK liên kết nhau)
+// Barrel export toàn bộ 25 bảng tĩnh (mỗi file = 1 table có PK/FK liên kết nhau)
 export { USERS_TABLE } from "./users.js";
-export { ROLE_PERMISSIONS_TABLE, PERMISSION_DEFINITIONS } from "./rolePermissions.js";
+export { PERMISSIONS_TABLE } from "./permissions.js";
+export { ROLE_PERMISSIONS_TABLE } from "./rolePermissions.js";
 export { AUDIT_LOGS_TABLE } from "./auditLogs.js";
 export { MAJORS_TABLE } from "./majors.js";
 export { SEMESTERS_TABLE } from "./semesters.js";
@@ -20,3 +21,6 @@ export { TUITIONS_TABLE } from "./tuitions.js";
 export { SCHOLARSHIPS_TABLE } from "./scholarships.js";
 export { EVENTS_TABLE } from "./events.js";
 export { EVENT_REGISTRATIONS_TABLE } from "./eventRegistrations.js";
+export { NOTIFICATIONS_TABLE } from "./notifications.js";
+export { ATTENDANCES_TABLE } from "./attendances.js";
+export { EXAMS_TABLE } from "./exams.js";

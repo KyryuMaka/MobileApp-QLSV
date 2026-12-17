@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
-  ScrollView,
+  Animated,
   TouchableOpacity,
   Image,
   ActivityIndicator,
@@ -10,17 +10,61 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { fetchStudentById, hasPermission } from "../services/api";
+import {
+  fetchStudentById,
+  fetchUnreadNotificationCount,
+  hasPermission,
+} from "../services/api";
+
+const STUDENT_HEADER_MAX = 112;
+const STUDENT_HEADER_MIN = 60;
+const STUDENT_SCROLL_DISTANCE = 80;
 
 export default function StudentHomeScreen({ navigation }) {
   const { user } = useAuth();
   const [student, setStudent] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const headerHeight = scrollY.interpolate({
+    inputRange: [0, STUDENT_SCROLL_DISTANCE],
+    outputRange: [STUDENT_HEADER_MAX, STUDENT_HEADER_MIN],
+    extrapolate: "clamp",
+  });
+
+  const headerRadius = scrollY.interpolate({
+    inputRange: [0, STUDENT_SCROLL_DISTANCE],
+    outputRange: [24, 14],
+    extrapolate: "clamp",
+  });
+
+  const expandedOpacity = scrollY.interpolate({
+    inputRange: [0, STUDENT_SCROLL_DISTANCE * 0.55],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const expandedTranslateY = scrollY.interpolate({
+    inputRange: [0, STUDENT_SCROLL_DISTANCE],
+    outputRange: [0, -14],
+    extrapolate: "clamp",
+  });
+
+  const collapsedOpacity = scrollY.interpolate({
+    inputRange: [STUDENT_SCROLL_DISTANCE * 0.45, STUDENT_SCROLL_DISTANCE],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
 
   const loadProfile = async () => {
     try {
-      const data = await fetchStudentById(user?.studentId || user?.studentCode || "stu1");
+      const [data, unread] = await Promise.all([
+        fetchStudentById(user?.studentId || user?.studentCode || "stu1"),
+        fetchUnreadNotificationCount(user?.id),
+      ]);
       setStudent(data);
+      setUnreadCount(unread);
     } catch (err) {
       console.error("Lỗi tải hồ sơ sinh viên:", err);
     } finally {
@@ -48,25 +92,45 @@ export default function StudentHomeScreen({ navigation }) {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
-      <ScrollView
-        className="flex-1 bg-slate-50"
-        contentContainerStyle={{ paddingBottom: 32 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header Trang Chủ Sinh viên (bấm avatar để sang màn Thông Tin) */}
-        <View className="bg-slate-900 px-5 pt-4 pb-6 rounded-b-3xl">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1 pr-3">
-              <View className="flex-row items-center mb-1.5">
-                <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
-                <Text className="text-xs font-semibold text-emerald-300">
+      <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+        {/* Sticky Collapsible Header Sinh viên */}
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 20,
+            height: headerHeight,
+            backgroundColor: "#0f172a",
+            borderBottomLeftRadius: headerRadius,
+            borderBottomRightRadius: headerRadius,
+            overflow: "hidden",
+            paddingHorizontal: 20,
+            justifyContent: "center",
+          }}
+        >
+          {/* Trạng thái mở rộng */}
+          <Animated.View
+            style={{
+              opacity: expandedOpacity,
+              transform: [{ translateY: expandedTranslateY }],
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#34d399", marginRight: 6 }} />
+                <Text style={{ fontSize: 12, fontWeight: "600", color: "#6ee7b7" }}>
                   Cổng thông tin Sinh viên
                 </Text>
               </View>
-              <Text className="text-xl font-extrabold text-white" numberOfLines={1}>
+              <Text style={{ fontSize: 20, fontWeight: "800", color: "#ffffff" }} numberOfLines={1}>
                 Xin chào, {student.fullName}
               </Text>
-              <Text className="text-xs text-blue-200 font-semibold mt-1">
+              <Text style={{ fontSize: 12, fontWeight: "600", color: "#bfdbfe", marginTop: 2 }}>
                 {student.studentCode} • Lớp {student.className}
               </Text>
             </View>
@@ -74,20 +138,81 @@ export default function StudentHomeScreen({ navigation }) {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => navigation.navigate("ProfileTab")}
-              className="items-center"
+              style={{ alignItems: "center" }}
             >
               <Image
                 source={{ uri: student.avatar }}
-                className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-700"
+                style={{
+                  width: 46,
+                  height: 46,
+                  borderRadius: 23,
+                  borderWidth: 2,
+                  borderColor: "#60a5fa",
+                  backgroundColor: "#334155",
+                }}
               />
-              <Text className="text-[10px] font-semibold text-slate-300 mt-1">
+              <Text style={{ fontSize: 10, fontWeight: "600", color: "#cbd5e1", marginTop: 3 }}>
                 Thông tin
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </Animated.View>
 
-        <View className="p-4">
+          {/* Trạng thái thu gọn 1 dòng khi cuộn xuống */}
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: 20,
+              right: 20,
+              top: 0,
+              bottom: 0,
+              opacity: collapsedOpacity,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: "#ffffff" }} numberOfLines={1}>
+                {student.fullName}
+              </Text>
+              <Text style={{ fontSize: 11, color: "#93c5fd" }} numberOfLines={1}>
+                {student.studentCode} • Lớp {student.className}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("ProfileTab")}
+            >
+              <Image
+                source={{ uri: student.avatar }}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  borderWidth: 1.5,
+                  borderColor: "#60a5fa",
+                  backgroundColor: "#334155",
+                }}
+              />
+            </TouchableOpacity>
+          </Animated.View>
+        </Animated.View>
+
+        <Animated.ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: STUDENT_HEADER_MAX + 12,
+            paddingHorizontal: 16,
+            paddingBottom: 32,
+          }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
+        >
           {/* NÚT MỞ THẺ SINH VIÊN NHANH */}
           <TouchableOpacity
             activeOpacity={0.85}
@@ -173,6 +298,70 @@ export default function StudentHomeScreen({ navigation }) {
 
           <TouchableOpacity
             activeOpacity={0.75}
+            onPress={() => navigation.navigate("NotificationsScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-blue-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="notifications-outline" size={22} color="#2563eb" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Hộp Thư Thông Báo</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Tin báo từ Khoa, lịch thi, duyệt đơn & nhắc nhở học vụ
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center">
+              {unreadCount > 0 && (
+                <View className="bg-rose-500 px-2 py-0.5 rounded-full mr-2">
+                  <Text className="text-[10px] font-bold text-white">{unreadCount}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("ExamScheduleScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-rose-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="calendar-outline" size={22} color="#e11d48" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Lịch Thi Học Kỳ</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Xem ngày thi, giờ thi, phòng thi giữa kỳ & cuối kỳ
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate("AttendanceScreen")}
+            className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mb-3"
+          >
+            <View className="flex-row items-center flex-1">
+              <View className="w-11 h-11 bg-teal-50 rounded-xl items-center justify-center mr-3">
+                <Ionicons name="checkbox-outline" size={22} color="#0d9488" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-slate-800">Chuyên Cần & Điểm Danh</Text>
+                <Text className="text-xs text-slate-400 mt-0.5">
+                  Theo dõi số buổi có mặt, đi trễ, vắng từng môn
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
             onPress={() => navigation.navigate("StudentDetail", { studentId: student.id, student })}
             className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm"
           >
@@ -229,8 +418,8 @@ export default function StudentHomeScreen({ navigation }) {
               <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
             </TouchableOpacity>
           )}
-        </View>
-      </ScrollView>
+        </Animated.ScrollView>
+      </View>
     </SafeAreaView>
   );
 }

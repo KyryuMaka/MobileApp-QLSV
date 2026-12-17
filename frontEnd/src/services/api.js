@@ -4,8 +4,8 @@
 
 import {
   USERS_TABLE,
+  PERMISSIONS_TABLE,
   ROLE_PERMISSIONS_TABLE,
-  PERMISSION_DEFINITIONS,
   AUDIT_LOGS_TABLE,
   MAJORS_TABLE,
   SEMESTERS_TABLE,
@@ -25,6 +25,9 @@ import {
   SCHOLARSHIPS_TABLE,
   EVENTS_TABLE,
   EVENT_REGISTRATIONS_TABLE,
+  NOTIFICATIONS_TABLE,
+  ATTENDANCES_TABLE,
+  EXAMS_TABLE,
 } from "../data/tables/index.js";
 
 // In-memory tables (mô phỏng các bảng SQL có thể đọc / ghi trong phiên chạy app)
@@ -49,6 +52,9 @@ let tuitionsDb = [...TUITIONS_TABLE];
 let scholarshipsDb = [...SCHOLARSHIPS_TABLE];
 let eventsDb = [...EVENTS_TABLE];
 let eventRegistrationsDb = [...EVENT_REGISTRATIONS_TABLE];
+let notificationsDb = [...NOTIFICATIONS_TABLE];
+let attendancesDb = [...ATTENDANCES_TABLE];
+let examsDb = [...EXAMS_TABLE];
 
 const simulateDelay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -238,6 +244,60 @@ export const fetchUsers = async () => {
   });
 };
 
+export const createUser = async (
+  { username, password = "123", role = "student", studentId = null, lecturerId = null, displayName = null },
+  actorUserId = "usr0"
+) => {
+  await simulateDelay(80);
+  const cleanUsername = (username || "").trim();
+  if (!cleanUsername) {
+    return { success: false, message: "Tên đăng nhập không được để trống!" };
+  }
+  if (usersDb.some((u) => u.username.toLowerCase() === cleanUsername.toLowerCase())) {
+    return { success: false, message: `Tên đăng nhập "${cleanUsername}" đã tồn tại!` };
+  }
+  if (!password || password.length < 3) {
+    return { success: false, message: "Mật khẩu phải có ít nhất 3 ký tự!" };
+  }
+
+  const created = {
+    id: `usr_${Date.now()}`,
+    username: cleanUsername,
+    password,
+    role,
+    lecturerId: role === "lecturer" || role === "admin" ? lecturerId || null : null,
+    studentId: role === "student" ? studentId || null : null,
+    displayName: displayName?.trim() || null,
+    avatar: null,
+    isActive: true,
+  };
+  usersDb.push(created);
+
+  appendAuditLog({
+    actorUserId,
+    action: "CREATE_USER",
+    targetType: "user",
+    targetId: created.id,
+    detail: `Tạo tài khoản mới "${created.username}" với vai trò ${created.role}`,
+  });
+
+  const profile = resolveUserDisplay(created);
+  return {
+    success: true,
+    user: {
+      id: created.id,
+      username: created.username,
+      role: created.role,
+      isActive: created.isActive,
+      studentId: created.studentId,
+      lecturerId: created.lecturerId,
+      name: profile.name,
+      code: profile.code,
+      avatar: profile.avatar,
+    },
+  };
+};
+
 export const updateUserRole = async (userId, newRole, actorUserId) => {
   await simulateDelay(80);
   if (userId === actorUserId && newRole !== "super_admin") {
@@ -303,7 +363,7 @@ export const resetUserPassword = async (userId, newPassword = "123", actorUserId
 export const fetchRolePermissions = async () => {
   await simulateDelay(60);
   return {
-    definitions: [...PERMISSION_DEFINITIONS],
+    definitions: PERMISSIONS_TABLE.map((p) => ({ ...p, group: p.groupName })),
     matrix: [...rolePermissionsDb],
   };
 };
@@ -557,12 +617,12 @@ export const createStudent = async (newStudentData) => {
   };
   studentsDb.unshift(created);
 
-  // Khởi tạo chuẩn đầu ra mặc định cho SV mới (pending)
+  // Khởi tạo chuẩn đầu ra mặc định cho SV mới (pending - không lưu UI icon trong DB)
   const defaultStandards = [
-    { category: "english", title: "Ngoại ngữ (Tiếng Anh)", detail: "Chưa nộp chứng chỉ", status: "pending", icon: "language" },
-    { category: "it", title: "Tin học Quốc tế", detail: "Chưa nộp chứng chỉ", status: "pending", icon: "laptop" },
-    { category: "defense", title: "Giáo dục Quốc phòng - An ninh", detail: "Chưa hoàn thành", status: "pending", icon: "shield-checkmark" },
-    { category: "pe", title: "Giáo dục Thể chất", detail: "Chưa hoàn thành", status: "pending", icon: "fitness" },
+    { category: "english", title: "Ngoại ngữ (Tiếng Anh)", detail: "Chưa nộp chứng chỉ", status: "pending" },
+    { category: "it", title: "Tin học Quốc tế", detail: "Chưa nộp chứng chỉ", status: "pending" },
+    { category: "defense", title: "Giáo dục Quốc phòng - An ninh", detail: "Chưa hoàn thành", status: "pending" },
+    { category: "pe", title: "Giáo dục Thể chất", detail: "Chưa hoàn thành", status: "pending" },
   ];
   defaultStandards.forEach((st, idx) => {
     graduationStandardsDb.push({ id: `gs_${Date.now()}_${idx}`, studentId: id, ...st });
@@ -617,6 +677,7 @@ export const deleteStudent = async (id) => {
   tuitionsDb = tuitionsDb.filter((t) => t.studentId !== id);
   scholarshipsDb = scholarshipsDb.filter((sc) => sc.studentId !== id);
   eventRegistrationsDb = eventRegistrationsDb.filter((er) => er.studentId !== id);
+  attendancesDb = attendancesDb.filter((a) => a.studentId !== id);
   return { success: true };
 };
 
@@ -691,6 +752,7 @@ export const fetchTimetable = async ({
     const sem = semestersDb.find((s) => s.id === item.semesterId);
     return {
       ...item,
+      time: `${item.startTime} - ${item.endTime}`,
       subjectCode: sub?.subjectCode || "",
       subjectName: sub?.name || "Học phần",
       lecturer: formatLecturer(lec),
@@ -776,12 +838,28 @@ export const fetchWarnings = async ({ advisorId = null, semesterId = null } = {}
   return advisorId ? joined.filter((w) => w.advisorId === advisorId) : joined;
 };
 
-export const markWarningNotified = async (warningId) => {
+export const markWarningNotified = async (warningId, senderUserId = "usr1") => {
   await simulateDelay(80);
   const now = new Date().toISOString().slice(0, 10);
+  const target = academicWarningsDb.find((w) => w.id === warningId);
   academicWarningsDb = academicWarningsDb.map((w) =>
     w.id === warningId ? { ...w, notifiedAt: now } : w
   );
+  if (target) {
+    const stuUser = usersDb.find((u) => u.studentId === target.studentId);
+    if (stuUser) {
+      notificationsDb.unshift({
+        id: `ntf_${Date.now()}`,
+        recipientUserId: stuUser.id,
+        senderUserId,
+        type: "academic_warning",
+        title: `Thông báo cảnh báo học vụ mức ${target.warningLevel}`,
+        body: `Lý do: ${target.reason}. GPA: ${target.cumulativeGpa}, nợ ${target.debtCredits} tín chỉ. Vui lòng liên hệ CVHT.`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 19),
+      });
+    }
+  }
   return { success: true, notifiedAt: now };
 };
 
@@ -818,11 +896,27 @@ export const createStudentRequest = async ({ studentId, type, reason }) => {
   return created;
 };
 
-export const reviewStudentRequest = async (requestId, status, reviewerId = null) => {
+export const reviewStudentRequest = async (requestId, status, reviewerId = null, senderUserId = "usr1") => {
   await simulateDelay(100);
+  const target = studentRequestsDb.find((r) => r.id === requestId);
   studentRequestsDb = studentRequestsDb.map((r) =>
     r.id === requestId ? { ...r, status, reviewerId } : r
   );
+  if (target) {
+    const stuUser = usersDb.find((u) => u.studentId === target.studentId);
+    if (stuUser) {
+      notificationsDb.unshift({
+        id: `ntf_${Date.now()}`,
+        recipientUserId: stuUser.id,
+        senderUserId,
+        type: "request",
+        title: `${target.type}: ${status === "approved" ? "Đã được duyệt" : "Bị từ chối"}`,
+        body: `Đơn "${target.type}" nộp ngày ${target.submittedDate} đã được cập nhật trạng thái: ${status === "approved" ? "Chấp thuận" : "Từ chối"}.`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 19),
+      });
+    }
+  }
   return { success: true };
 };
 
@@ -856,12 +950,29 @@ export const fetchFinance = async ({ semesterId = null, studentId = null } = {})
   });
 };
 
-export const markTuitionReminded = async (tuitionId) => {
+export const markTuitionReminded = async (tuitionId, senderUserId = "usr1") => {
   await simulateDelay(80);
   const now = new Date().toISOString().slice(0, 10);
+  const target = tuitionsDb.find((t) => t.id === tuitionId);
   tuitionsDb = tuitionsDb.map((t) =>
     t.id === tuitionId ? { ...t, lastRemindedAt: now } : t
   );
+  if (target) {
+    const stuUser = usersDb.find((u) => u.studentId === target.studentId);
+    const debt = Math.max(0, target.totalFee - target.paidAmount);
+    if (stuUser) {
+      notificationsDb.unshift({
+        id: `ntf_${Date.now()}`,
+        recipientUserId: stuUser.id,
+        senderUserId,
+        type: "tuition",
+        title: "Nhắc nhở hoàn thành học phí học kỳ",
+        body: `Bạn còn số dư học phí chưa thanh toán là ${debt.toLocaleString("vi-VN")} đ. Vui lòng hoàn thành trước kỳ thi cuối kỳ.`,
+        isRead: false,
+        createdAt: new Date().toISOString().slice(0, 19),
+      });
+    }
+  }
   return { success: true, lastRemindedAt: now };
 };
 
@@ -876,6 +987,7 @@ export const fetchEvents = async ({ studentId = null, semesterId = null } = {}) 
     const myReg = studentId ? regs.find((r) => r.studentId === studentId) : null;
     return {
       ...ev,
+      date: (ev.startAt || "").replace("T", " ").slice(0, 16),
       registeredCount: regs.length,
       checkedInCount: regs.filter((r) => r.checkedIn).length,
       isRegistered: Boolean(myReg),
@@ -928,13 +1040,39 @@ export const checkInEvent = async (eventId, studentId) => {
   return { success: true, checkedInAt: now };
 };
 
-// ================= 11. PHÂN TÍCH & BÁO CÁO (TỔNG HỢP ĐỘNG TỪ CÁC BẢNG) =================
-export const fetchAnalyticsData = async (semesterId = "sem1") => {
-  await simulateDelay(120);
+// ================= 11. PHÂN TÍCH & BÁO CÁO (TỔNG HỢP ĐỘNG THEO HỌC KỲ HOẶC KHOẢNG NGÀY) =================
+export const fetchAnalyticsData = async (params = "sem1") => {
+  await simulateDelay(100);
+  const options =
+    typeof params === "string"
+      ? { semesterId: params, startDate: null, endDate: null }
+      : params || {};
+
+  const { semesterId = null, startDate = null, endDate = null } = options;
+
+  // Xác định các học kỳ nằm trong khoảng thời gian báo cáo
+  let matchedSemesterIds = [];
+  let rangeStart = startDate;
+  let rangeEnd = endDate;
+  let periodLabel = "";
+
+  if (startDate && endDate) {
+    matchedSemesterIds = semestersDb
+      .filter((sem) => sem.startDate <= endDate && sem.endDate >= startDate)
+      .map((sem) => sem.id);
+    periodLabel = `${startDate} → ${endDate}`;
+  } else {
+    const targetSem = semestersDb.find((s) => s.id === semesterId) || getCurrentSemester();
+    matchedSemesterIds = targetSem ? [targetSem.id] : [];
+    rangeStart = targetSem?.startDate || "2026-01-01";
+    rangeEnd = targetSem?.endDate || "2026-12-31";
+    periodLabel = targetSem ? `${targetSem.code} (${targetSem.startDate} → ${targetSem.endDate})` : "";
+  }
+
   const joinedStudents = studentsDb.map(joinStudent);
   const totalStudents = joinedStudents.length;
 
-  // 1. Phân phối GPA hệ 4
+  // 1. Phân phối GPA hệ 4 (lọc điểm theo các học kỳ trong khoảng thời gian; nếu không có điểm kỳ đó fallback GPA tích lũy)
   const gpaBuckets = [
     { label: "Xuất sắc (GPA ≥ 3.6)", count: 0, color: "bg-indigo-600" },
     { label: "Giỏi (3.2 - 3.59)", count: 0, color: "bg-blue-500" },
@@ -944,10 +1082,22 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
   ];
 
   joinedStudents.forEach((s) => {
-    if (s.gpa4 >= 3.6) gpaBuckets[0].count += 1;
-    else if (s.gpa4 >= 3.2) gpaBuckets[1].count += 1;
-    else if (s.gpa4 >= 2.5) gpaBuckets[2].count += 1;
-    else if (s.gpa4 >= 2.0) gpaBuckets[3].count += 1;
+    const periodGrades =
+      matchedSemesterIds.length > 0
+        ? s.grades.filter((g) => matchedSemesterIds.includes(g.semesterId))
+        : [];
+    const targetGrades = periodGrades.length > 0 ? periodGrades : s.grades;
+    const credits = targetGrades.reduce((sum, g) => sum + (Number(g.credits) || 0), 0);
+    const weighted = targetGrades.reduce(
+      (sum, g) => sum + (Number(g.score) || 0) * (Number(g.credits) || 0),
+      0
+    );
+    const gpa4 = credits > 0 ? ((weighted / credits) / 10) * 4 : 0;
+
+    if (gpa4 >= 3.6) gpaBuckets[0].count += 1;
+    else if (gpa4 >= 3.2) gpaBuckets[1].count += 1;
+    else if (gpa4 >= 2.5) gpaBuckets[2].count += 1;
+    else if (gpa4 >= 2.0) gpaBuckets[3].count += 1;
     else gpaBuckets[4].count += 1;
   });
 
@@ -956,7 +1106,7 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
     percentage: totalStudents > 0 ? Math.round((b.count / totalStudents) * 100) : 0,
   }));
 
-  // 2. Phân phối ĐRL (tính từ eventRegistrations + events)
+  // 2. Phân phối ĐRL (lọc sự kiện diễn ra trong khoảng [rangeStart, rangeEnd])
   const drlBuckets = [
     { label: "Xuất sắc (≥ 90 đ)", count: 0, color: "bg-indigo-500" },
     { label: "Tốt (80 - 89 đ)", count: 0, color: "bg-emerald-500" },
@@ -965,7 +1115,18 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
   ];
 
   joinedStudents.forEach((s) => {
-    const drl = calculateStudentDrl(s.id);
+    const bonusInPeriod = eventRegistrationsDb
+      .filter((reg) => reg.studentId === s.id && reg.checkedIn)
+      .reduce((sum, reg) => {
+        const ev = eventsDb.find((e) => e.id === reg.eventId);
+        if (!ev) return sum;
+        const evDate = (ev.startAt || "").slice(0, 10);
+        if (rangeStart && evDate < rangeStart) return sum;
+        if (rangeEnd && evDate > rangeEnd) return sum;
+        return sum + (Number(ev.points) || 0);
+      }, 0);
+    const drl = Math.min(100, 70 + bonusInPeriod);
+
     if (drl >= 90) drlBuckets[0].count += 1;
     else if (drl >= 80) drlBuckets[1].count += 1;
     else if (drl >= 65) drlBuckets[2].count += 1;
@@ -977,16 +1138,32 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
     percentage: totalStudents > 0 ? Math.round((b.count / totalStudents) * 100) : 0,
   }));
 
-  // 3. Học phí theo học kỳ chọn
-  const semTuitions = tuitionsDb.filter((t) => t.semesterId === semesterId);
+  // 3. Học phí trong các học kỳ thuộc khoảng thời gian
+  const semTuitions = tuitionsDb.filter((t) => matchedSemesterIds.includes(t.semesterId));
   const totalFee = semTuitions.reduce((sum, t) => sum + t.totalFee, 0);
   const totalPaid = semTuitions.reduce((sum, t) => sum + t.paidAmount, 0);
   const totalDebt = Math.max(0, totalFee - totalPaid);
   const paidRate = totalFee > 0 ? ((totalPaid / totalFee) * 100).toFixed(1) : "0.0";
 
-  // 4. Cảnh báo & OJT & Chuẩn đầu ra
-  const warningsCount = academicWarningsDb.filter((w) => w.semesterId === semesterId).length;
-  const internshipStudents = internshipsDb.filter((i) => i.semesterId === semesterId).length;
+  // 4. Chuyên cần (từ bảng attendances lọc đúng theo sessionDate trong khoảng thời gian)
+  const periodAttendances = attendancesDb.filter((a) => {
+    if (rangeStart && a.sessionDate < rangeStart) return false;
+    if (rangeEnd && a.sessionDate > rangeEnd) return false;
+    return true;
+  });
+  const totalAtt = periodAttendances.length;
+  const presentOrLate = periodAttendances.filter(
+    (a) => a.status === "present" || a.status === "late"
+  ).length;
+  const attendanceRate = totalAtt > 0 ? `${Math.round((presentOrLate / totalAtt) * 100)}%` : "Chưa có";
+
+  // 5. Cảnh báo, OJT & Sự kiện trong khoảng thời gian
+  const warningsCount = academicWarningsDb.filter((w) =>
+    matchedSemesterIds.includes(w.semesterId)
+  ).length;
+  const internshipStudents = internshipsDb.filter((i) =>
+    matchedSemesterIds.includes(i.semesterId)
+  ).length;
   const internshipRate =
     totalStudents > 0 ? `${Math.round((internshipStudents / totalStudents) * 100)}%` : "0%";
   const activeCount = joinedStudents.filter((s) => s.status === "active").length;
@@ -994,6 +1171,9 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
     totalStudents > 0 ? `${((activeCount / totalStudents) * 100).toFixed(1)}%` : "0%";
 
   return {
+    periodLabel,
+    rangeStart,
+    rangeEnd,
     kpis: {
       totalStudents: String(totalStudents),
       totalClasses: classesDb.length,
@@ -1001,6 +1181,8 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
       warningsCount: `${warningsCount} SV`,
       internshipRate,
       internshipDetail: `${internshipStudents}/${totalStudents} SV đang/đã OJT`,
+      attendanceRate,
+      attendanceDetail: `${presentOrLate}/${totalAtt} lượt có mặt/trễ`,
     },
     gpaBreakdown,
     drlBreakdown,
@@ -1015,4 +1197,260 @@ export const fetchAnalyticsData = async (semesterId = "sem1") => {
       postGrad: 8,
     },
   };
+};
+
+// ================= 12. HỘP THƯ THÔNG BÁO (NOTIFICATIONS) =================
+export const fetchNotifications = async (userId) => {
+  await simulateDelay(70);
+  const list = notificationsDb
+    .filter((n) => n.recipientUserId === null || n.recipientUserId === userId)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+    .map((n) => {
+      const sender = usersDb.find((u) => u.id === n.senderUserId);
+      const senderProfile = resolveUserDisplay(sender);
+      return {
+        ...n,
+        senderName: senderProfile.name,
+        isBroadcast: n.recipientUserId === null,
+      };
+    });
+  return list;
+};
+
+export const fetchUnreadNotificationCount = async (userId) => {
+  await simulateDelay(30);
+  return notificationsDb.filter(
+    (n) => (n.recipientUserId === null || n.recipientUserId === userId) && !n.isRead
+  ).length;
+};
+
+export const markNotificationRead = async (notificationId) => {
+  await simulateDelay(40);
+  notificationsDb = notificationsDb.map((n) =>
+    n.id === notificationId ? { ...n, isRead: true } : n
+  );
+  return { success: true };
+};
+
+export const markAllNotificationsRead = async (userId) => {
+  await simulateDelay(50);
+  notificationsDb = notificationsDb.map((n) =>
+    n.recipientUserId === null || n.recipientUserId === userId
+      ? { ...n, isRead: true }
+      : n
+  );
+  return { success: true };
+};
+
+export const sendNotification = async ({
+  recipientUserId = null,
+  senderUserId,
+  type = "general",
+  title,
+  body,
+}) => {
+  await simulateDelay(80);
+  const created = {
+    id: `ntf_${Date.now()}`,
+    recipientUserId: recipientUserId || null,
+    senderUserId: senderUserId || "usr1",
+    type,
+    title: title.trim(),
+    body: body.trim(),
+    isRead: false,
+    createdAt: new Date().toISOString().slice(0, 19),
+  };
+  notificationsDb.unshift(created);
+  appendAuditLog({
+    actorUserId: senderUserId,
+    action: "SEND_NOTIFICATION",
+    targetType: recipientUserId ? "user" : "broadcast",
+    targetId: recipientUserId || "all",
+    detail: `Gửi thông báo "${created.title}" (${recipientUserId ? "cá nhân" : "toàn Khoa"})`,
+  });
+  return { success: true, notification: created };
+};
+
+// ================= 13. ĐIỂM DANH BUỔI HỌC (ATTENDANCES) =================
+export const fetchAttendanceSession = async ({ timetableId, sessionDate }) => {
+  await simulateDelay(70);
+  const slot = timetablesDb.find((t) => t.id === timetableId);
+  if (!slot) return [];
+
+  const classStudents = studentsDb.filter((s) => s.classId === slot.classId);
+  return classStudents.map((stu) => {
+    const existing = attendancesDb.find(
+      (a) =>
+        a.timetableId === timetableId &&
+        a.studentId === stu.id &&
+        a.sessionDate === sessionDate
+    );
+    return {
+      studentId: stu.id,
+      studentCode: stu.studentCode,
+      fullName: stu.fullName,
+      avatar: stu.avatar,
+      status: existing?.status || "present",
+      note: existing?.note || "",
+      hasSavedRecord: Boolean(existing),
+    };
+  });
+};
+
+export const saveAttendanceBatch = async ({
+  timetableId,
+  sessionDate,
+  records,
+  lecturerId = null,
+}) => {
+  await simulateDelay(100);
+  records.forEach((rec) => {
+    const existing = attendancesDb.find(
+      (a) =>
+        a.timetableId === timetableId &&
+        a.studentId === rec.studentId &&
+        a.sessionDate === sessionDate
+    );
+    if (existing) {
+      attendancesDb = attendancesDb.map((a) =>
+        a.id === existing.id
+          ? { ...a, status: rec.status, note: rec.note || "", recordedBy: lecturerId || a.recordedBy }
+          : a
+      );
+    } else {
+      attendancesDb.push({
+        id: `att_${Date.now()}_${rec.studentId}`,
+        timetableId,
+        studentId: rec.studentId,
+        sessionDate,
+        status: rec.status,
+        note: rec.note || "",
+        recordedBy: lecturerId,
+      });
+    }
+  });
+  return { success: true };
+};
+
+export const fetchStudentAttendanceSummary = async (studentId) => {
+  await simulateDelay(80);
+  const myRecords = attendancesDb
+    .filter((a) => a.studentId === studentId)
+    .sort((a, b) => (b.sessionDate || "").localeCompare(a.sessionDate || ""))
+    .map((a) => {
+      const slot = timetablesDb.find((t) => t.id === a.timetableId);
+      const sub = subjectsDb.find((s) => s.id === slot?.subjectId);
+      const lec = lecturersDb.find((l) => l.id === (a.recordedBy || slot?.lecturerId));
+      return {
+        ...a,
+        subjectCode: sub?.subjectCode || "",
+        subjectName: sub?.name || "Học phần",
+        room: slot?.room || "",
+        time: slot ? `${slot.startTime} - ${slot.endTime}` : "",
+        lecturer: formatLecturer(lec),
+      };
+    });
+
+  const total = myRecords.length;
+  const present = myRecords.filter((r) => r.status === "present").length;
+  const late = myRecords.filter((r) => r.status === "late").length;
+  const absent = myRecords.filter((r) => r.status === "absent").length;
+  const attendanceRate = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
+  const absentRate = total > 0 ? Math.round((absent / total) * 100) : 0;
+
+  return {
+    stats: {
+      total,
+      present,
+      late,
+      absent,
+      attendanceRate,
+      absentRate,
+      isAtRisk: total > 0 && absentRate > 20,
+    },
+    records: myRecords,
+  };
+};
+
+// ================= 14. LỊCH THI HỌC KỲ (EXAMS) =================
+export const fetchExams = async ({
+  studentId = null,
+  classId = null,
+  semesterId = null,
+  examType = null,
+} = {}) => {
+  await simulateDelay(70);
+  let targetClassId = classId;
+  if (studentId && !targetClassId) {
+    const stu = studentsDb.find((s) => s.id === studentId || s.studentCode === studentId);
+    targetClassId = stu?.classId || null;
+  }
+
+  let list = [...examsDb];
+  if (targetClassId) list = list.filter((e) => e.classId === targetClassId);
+  if (semesterId) list = list.filter((e) => e.semesterId === semesterId);
+  if (examType && examType !== "all") list = list.filter((e) => e.examType === examType);
+
+  return list
+    .sort((a, b) => (a.examDate || "").localeCompare(b.examDate || ""))
+    .map((e) => {
+      const sub = subjectsDb.find((s) => s.id === e.subjectId);
+      const cls = classesDb.find((c) => c.id === e.classId);
+      const sem = semestersDb.find((s) => s.id === e.semesterId);
+      return {
+        ...e,
+        subjectCode: sub?.subjectCode || "",
+        subjectName: sub?.name || "Học phần",
+        credits: sub?.credits || 0,
+        className: cls?.className || "",
+        semesterCode: sem?.code || "",
+      };
+    });
+};
+
+// ================= 15. TỰ CẬP NHẬT TÀI KHOẢN (ĐỔI MẬT KHẨU & LIÊN HỆ) =================
+export const changeUserPassword = async ({ userId, currentPassword, newPassword }) => {
+  await simulateDelay(80);
+  const account = usersDb.find((u) => u.id === userId);
+  if (!account) return { success: false, message: "Không tìm thấy tài khoản." };
+  if (account.password !== currentPassword) {
+    return { success: false, message: "Mật khẩu hiện tại không chính xác!" };
+  }
+  if (!newPassword || newPassword.length < 3) {
+    return { success: false, message: "Mật khẩu mới phải có ít nhất 3 ký tự!" };
+  }
+
+  usersDb = usersDb.map((u) => (u.id === userId ? { ...u, password: newPassword } : u));
+  appendAuditLog({
+    actorUserId: userId,
+    action: "CHANGE_PASSWORD",
+    targetType: "user",
+    targetId: userId,
+    detail: `Tài khoản "${account.username}" tự đổi mật khẩu`,
+  });
+  return { success: true };
+};
+
+export const updateOwnContactInfo = async ({ userId, email, phone }) => {
+  await simulateDelay(80);
+  const account = usersDb.find((u) => u.id === userId);
+  if (!account) return { success: false, message: "Không tìm thấy tài khoản." };
+
+  if (account.studentId) {
+    studentsDb = studentsDb.map((s) =>
+      s.id === account.studentId
+        ? { ...s, email: email?.trim() ?? s.email, phone: phone?.trim() ?? s.phone }
+        : s
+    );
+    return { success: true };
+  }
+  if (account.lecturerId) {
+    lecturersDb = lecturersDb.map((l) =>
+      l.id === account.lecturerId
+        ? { ...l, email: email?.trim() ?? l.email, phone: phone?.trim() ?? l.phone }
+        : l
+    );
+    return { success: true };
+  }
+  return { success: false, message: "Tài khoản hệ thống IT không có hồ sơ liên hệ cá nhân." };
 };

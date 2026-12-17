@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, Image, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Image, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { fetchStudentById } from "../services/api";
@@ -28,16 +28,8 @@ export default function StudentIdCardScreen() {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 16,
-      }}
-      className="bg-slate-100"
-    >
-      <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">
+    <View className="flex-1 bg-slate-100 items-center justify-center px-4">
+      <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">
         Xuất trình thẻ khi vào cổng & điểm danh sự kiện
       </Text>
 
@@ -124,6 +116,6 @@ export default function StudentIdCardScreen() {
           <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
         </View>
       </View>
-    </ScrollView>
+    </View>
   );
 }
