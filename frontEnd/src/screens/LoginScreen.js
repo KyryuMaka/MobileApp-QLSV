@@ -8,11 +8,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Modal,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { API_BASE_URL } from "../api/client";
+import { getApiBaseUrl, setApiBaseUrl, checkBackendHealth } from "../api/client";
 
 export default function LoginScreen() {
   const { login } = useAuth();
@@ -20,6 +21,27 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Modal đổi IP máy chủ khi chuyển Wi-Fi trên điện thoại thật
+  const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
+  const [ipModalVisible, setIpModalVisible] = useState(false);
+  const [draftUrl, setDraftUrl] = useState(getApiBaseUrl());
+  const [testingConn, setTestingConn] = useState(false);
+
+  const handleSaveApiUrl = async () => {
+    const updated = setApiBaseUrl(draftUrl);
+    setApiUrl(updated);
+    setDraftUrl(updated);
+    setTestingConn(true);
+    const health = await checkBackendHealth();
+    setTestingConn(false);
+    if (health.success) {
+      setIpModalVisible(false);
+      Alert.alert("Kết nối thành công", `Đã kết nối tới Backend:\n${updated}`);
+    } else {
+      Alert.alert("Chưa kết nối được", health.message);
+    }
+  };
 
   const handleLogin = async (u = username, p = password) => {
     if (!u.trim() || !p) {
@@ -177,11 +199,88 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          <Text className="text-[10px] text-center text-slate-400 mt-5">
-            Kết nối máy chủ: {API_BASE_URL}
-          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              setDraftUrl(apiUrl);
+              setIpModalVisible(true);
+            }}
+            style={{
+              marginTop: 18,
+              paddingVertical: 8,
+              paddingHorizontal: 12,
+              borderRadius: 12,
+              backgroundColor: "#f8fafc",
+              borderWidth: 1,
+              borderColor: "#e2e8f0",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons name="server-outline" size={14} color="#2563eb" />
+            <Text style={{ fontSize: 11, color: "#475569", marginLeft: 6, fontWeight: "600" }}>
+              Máy chủ: {apiUrl}
+            </Text>
+            <Text style={{ fontSize: 11, color: "#2563eb", marginLeft: 6, fontWeight: "800" }}>
+              Đổi IP
+            </Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Modal Đổi IP / Địa chỉ Máy chủ Backend */}
+      <Modal
+        visible={ipModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIpModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 }}>
+          <View style={{ backgroundColor: "#ffffff", borderRadius: 24, padding: 20 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#0f172a", marginBottom: 4 }}>
+              Cấu Hình Địa Chỉ Backend
+            </Text>
+            <Text style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>
+              Nhập IP Wi-Fi máy tính (VD: 10.33.2.194) hoặc URL đầy đủ:
+            </Text>
+            <TextInput
+              value={draftUrl}
+              onChangeText={setDraftUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="10.33.2.194"
+              style={{
+                borderWidth: 1,
+                borderColor: "#cbd5e1",
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                marginBottom: 16,
+              }}
+            />
+            <View style={{ flexDirection: "row" }}>
+              <TouchableOpacity
+                onPress={() => setIpModalVisible(false)}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#f1f5f9", alignItems: "center", marginRight: 8 }}
+              >
+                <Text style={{ fontWeight: "700", color: "#475569" }}>Đóng</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={testingConn}
+                onPress={handleSaveApiUrl}
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: "#2563eb", alignItems: "center" }}
+              >
+                {testingConn ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <Text style={{ fontWeight: "700", color: "#ffffff" }}>Lưu & Kiểm tra</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

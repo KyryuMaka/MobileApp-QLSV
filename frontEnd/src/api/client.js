@@ -1,7 +1,6 @@
 import axios from "axios";
 import { Platform, NativeModules } from "react-native";
 
-// Tự động phát hiện địa chỉ IP máy tính đang chạy Metro/Express khi mở trên Expo Go (điện thoại thật)
 const detectApiBaseUrl = () => {
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, "");
@@ -19,7 +18,6 @@ const detectApiBaseUrl = () => {
   const match = scriptURL.match(/^https?:\/\/([^:/]+)/i);
   if (match && match[1]) {
     let host = match[1];
-    // Android Emulator đôi khi trả localhost/127.0.0.1 khi dùng adb reverse, ngược lại ưu tiên IP LAN thật
     if (Platform.OS === "android" && (host === "localhost" || host === "127.0.0.1")) {
       host = "10.0.2.2";
     }
@@ -31,9 +29,32 @@ const detectApiBaseUrl = () => {
     : "http://localhost:3000/api";
 };
 
-export const API_BASE_URL = detectApiBaseUrl();
-
+let currentBaseUrl = detectApiBaseUrl();
 let authToken = null;
+
+export const getApiBaseUrl = () => currentBaseUrl;
+export const API_BASE_URL = currentBaseUrl;
+
+export const normalizeApiUrl = (input) => {
+  const raw = (input || "").trim();
+  if (!raw) return currentBaseUrl;
+  let url = raw;
+  if (!/^https?:\/\//i.test(url)) {
+    url = url.includes(":") ? `http://${url}` : `http://${url}:3000`;
+  }
+  url = url.replace(/\/+$/, "");
+  if (!url.endsWith("/api")) {
+    url = `${url}/api`;
+  }
+  return url;
+};
+
+export const setApiBaseUrl = (input) => {
+  const next = normalizeApiUrl(input);
+  currentBaseUrl = next;
+  apiClient.defaults.baseURL = next;
+  return next;
+};
 
 export const setAuthToken = (token) => {
   authToken = token || null;
@@ -42,15 +63,15 @@ export const setAuthToken = (token) => {
 export const getAuthToken = () => authToken;
 
 const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: currentBaseUrl,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 12000,
 });
 
-// Tự động đính kèm JWT Bearer Token vào mọi request tới Express Backend
 apiClient.interceptors.request.use((config) => {
+  config.baseURL = currentBaseUrl;
   if (authToken) {
     config.headers.Authorization = `Bearer ${authToken}`;
   }
@@ -67,12 +88,21 @@ apiClient.interceptors.response.use(
     if (error.code === "ECONNABORTED" || !error.response) {
       return Promise.reject(
         new Error(
-          `Không thể kết nối Backend (${API_BASE_URL}). Hãy kiểm tra XAMPP MySQL và lệnh "npm run dev" trong backEnd/.`
+          `Không thể kết nối Backend (${currentBaseUrl}). Hãy kiểm tra máy tính & điện thoại cùng Wi-Fi, mở cổng 3000 Firewall, hoặc chạm vào dòng IP phía dưới để đổi IP.`
         )
       );
     }
     return Promise.reject(new Error(error.message || "Lỗi kết nối máy chủ Backend."));
   }
 );
+
+export const checkBackendHealth = async () => {
+  try {
+    const data = await apiClient.get("/health");
+    return { success: true, data };
+  } catch (err) {
+    return { success: false, message: err.message };
+  }
+};
 
 export default apiClient;
