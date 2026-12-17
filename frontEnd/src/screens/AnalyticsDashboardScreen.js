@@ -54,24 +54,32 @@ export default function AnalyticsDashboardScreen({ navigation }) {
           <Text className="text-xs text-slate-500 mt-0.5">Tổng hợp động từ các bảng dữ liệu</Text>
         </View>
 
-        <View className="flex-row bg-slate-200/80 p-1 rounded-xl">
-          {semesters.map((sem) => (
-            <TouchableOpacity
-              key={sem.id}
-              onPress={() => setSelectedSemesterId(sem.id)}
-              className={`px-3 py-1.5 rounded-lg ${
-                selectedSemesterId === sem.id ? "bg-white shadow-sm" : ""
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  selectedSemesterId === sem.id ? "text-blue-600" : "text-slate-600"
-                }`}
+        <View className="flex-row bg-slate-200 p-1 rounded-xl">
+          {semesters.map((sem) => {
+            const isActive = selectedSemesterId === sem.id;
+            return (
+              <TouchableOpacity
+                key={sem.id}
+                onPress={() => setSelectedSemesterId(sem.id)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: isActive ? "#ffffff" : "transparent",
+                }}
               >
-                {sem.code}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: isActive ? "#2563eb" : "#475569",
+                  }}
+                >
+                  {sem.code}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
 

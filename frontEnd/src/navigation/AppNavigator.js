@@ -16,6 +16,7 @@ import FacultyHubScreen from "../screens/FacultyHubScreen";
 import ClassManagementScreen from "../screens/ClassManagementScreen";
 import LecturerListScreen from "../screens/LecturerListScreen";
 import RoleManagementScreen from "../screens/RoleManagementScreen";
+import ProfileScreen from "../screens/ProfileScreen";
 import WarningScreen from "../screens/WarningScreen";
 import AnalyticsDashboardScreen from "../screens/AnalyticsDashboardScreen";
 import StudentHomeScreen from "../screens/StudentHomeScreen";
@@ -70,6 +71,7 @@ function StudentPortalStack() {
       <Stack.Screen name="StudentDetail" component={StudentDetailScreen} options={{ title: "Học Vụ & Bảng Điểm" }} />
       <Stack.Screen name="StudentIdCard" component={StudentIdCardScreen} options={{ title: "Thẻ Sinh Viên Điện Tử" }} />
       <Stack.Screen name="StudentRequests" component={RequestsScreen} options={{ title: "Đơn Từ Học Vụ Của Tôi" }} />
+      <Stack.Screen name="LecturerListScreen" component={LecturerListScreen} options={{ title: "Danh Sách Giảng Viên Khoa" }} />
     </Stack.Navigator>
   );
 }
@@ -109,10 +111,11 @@ function StudentTabNavigator() {
       screenOptions={({ route }) => ({
         tabBarIcon: ({ color, size }) => {
           const icons = {
-            StudentTab: "person",
+            StudentTab: "home",
             ScheduleTab: "time",
             CardTab: "barcode",
             EventsTab: "calendar",
+            ProfileTab: "person-circle",
           };
           return <Ionicons name={icons[route.name] || "ellipse"} size={size} color={color} />;
         },
@@ -131,7 +134,7 @@ function StudentTabNavigator() {
       <Tab.Screen
         name="StudentTab"
         component={StudentPortalStack}
-        options={{ title: "Trang Cá Nhân", headerShown: false }}
+        options={{ title: "Trang Chủ", headerShown: false }}
       />
       <Tab.Screen
         name="ScheduleTab"
@@ -166,6 +169,11 @@ function StudentTabNavigator() {
           headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
         }}
       />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{ title: "Thông Tin", headerShown: false }}
+      />
     </Tab.Navigator>
   );
 }
@@ -180,6 +188,7 @@ function AdminTabNavigator() {
             StudentsTab: "people",
             HubTab: "grid",
             WarningsTab: "alert-circle",
+            ProfileTab: "person-circle",
           };
           return <Ionicons name={icons[route.name] || "ellipse"} size={size} color={color} />;
         },
@@ -208,6 +217,11 @@ function AdminTabNavigator() {
           headerStyle: { backgroundColor: "#ffffff" },
           headerTitleStyle: { fontWeight: "700", color: "#1e293b" },
         }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{ title: "Thông Tin", headerShown: false }}
       />
     </Tab.Navigator>
   );

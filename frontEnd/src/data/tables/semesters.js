@@ -4,9 +4,9 @@ export const SEMESTERS_TABLE = [
   {
     id: "sem1",
     code: "HK1-2026",
-    name: "Học kỳ 1 (2025 - 2026)",
-    startDate: "2025-09-01",
-    endDate: "2026-01-15",
+    name: "Học kỳ 1 (2026 - 2027)",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
     isCurrent: true,
   },
   {

@@ -1,6 +1,7 @@
-// Table: timetables (Thời khóa biểu theo lớp học phần)
+// Table: timetables (Thời khóa biểu theo lớp học phần, có khoảng ngày áp dụng)
 // PK: id | FK: classId -> classes.id, subjectId -> subjects.id, lecturerId -> lecturers.id, semesterId -> semesters.id
 export const TIMETABLES_TABLE = [
+  // ================= HK1-2026 (Tháng 09/2026 - 12/2026) =================
   {
     id: "tt1",
     classId: "cls1",
@@ -9,9 +10,11 @@ export const TIMETABLES_TABLE = [
     semesterId: "sem1",
     dayOfWeek: 2, // 2: Thứ 2 ... 8: Chủ Nhật
     time: "07:30 - 11:00",
-    session: "morning", // morning | afternoon
+    session: "morning",
     room: "A2-301",
-    type: "offline", // offline | online
+    type: "offline",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
   },
   {
     id: "tt2",
@@ -24,6 +27,8 @@ export const TIMETABLES_TABLE = [
     session: "afternoon",
     room: "B1-205",
     type: "offline",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
   },
   {
     id: "tt3",
@@ -36,6 +41,8 @@ export const TIMETABLES_TABLE = [
     session: "morning",
     room: "Google Meet",
     type: "online",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
   },
   {
     id: "tt4",
@@ -48,6 +55,8 @@ export const TIMETABLES_TABLE = [
     session: "morning",
     room: "Lab 04 - Nhà C",
     type: "offline",
+    startDate: "2026-10-01",
+    endDate: "2026-12-31",
   },
   {
     id: "tt5",
@@ -60,6 +69,8 @@ export const TIMETABLES_TABLE = [
     session: "morning",
     room: "A1-102",
     type: "offline",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
   },
   {
     id: "tt6",
@@ -72,5 +83,65 @@ export const TIMETABLES_TABLE = [
     session: "afternoon",
     room: "Lab 02 - Nhà B",
     type: "offline",
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
+  },
+
+  // ================= HK2-2026 (Tháng 02/2026 - 06/2026) =================
+  {
+    id: "tt7",
+    classId: "cls1",
+    subjectId: "sub2",
+    lecturerId: "lec2",
+    semesterId: "sem2",
+    dayOfWeek: 3,
+    time: "07:30 - 11:00",
+    session: "morning",
+    room: "A2-204",
+    type: "offline",
+    startDate: "2026-02-01",
+    endDate: "2026-06-30",
+  },
+  {
+    id: "tt8",
+    classId: "cls1",
+    subjectId: "sub3",
+    lecturerId: "lec4",
+    semesterId: "sem2",
+    dayOfWeek: 4,
+    time: "13:00 - 16:30",
+    session: "afternoon",
+    room: "Lab Mạng - B302",
+    type: "offline",
+    startDate: "2026-02-01",
+    endDate: "2026-06-30",
+  },
+  {
+    id: "tt9",
+    classId: "cls1",
+    subjectId: "sub4",
+    lecturerId: "lec1",
+    semesterId: "sem2",
+    dayOfWeek: 6,
+    time: "08:00 - 11:30",
+    session: "morning",
+    room: "Google Meet",
+    type: "online",
+    startDate: "2026-02-01",
+    endDate: "2026-06-30",
+  },
+  {
+    id: "tt10",
+    classId: "cls2",
+    subjectId: "sub9",
+    lecturerId: "lec3",
+    semesterId: "sem2",
+    dayOfWeek: 5,
+    time: "07:30 - 11:00",
+    session: "morning",
+    room: "B1-108",
+    type: "offline",
+    startDate: "2026-02-01",
+    endDate: "2026-06-30",
   },
 ];

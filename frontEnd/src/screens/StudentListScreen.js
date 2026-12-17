@@ -45,7 +45,7 @@ const getRoleBannerMeta = (role) => {
 };
 
 export default function StudentListScreen({ route, navigation }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const classFilterId = route?.params?.classId || null;
   const classFilterName = route?.params?.className || null;
 
@@ -99,13 +99,6 @@ export default function StudentListScreen({ route, navigation }) {
     loadData();
   };
 
-  const handleConfirmLogout = () => {
-    Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?", [
-      { text: "Hủy", style: "cancel" },
-      { text: "Đăng xuất", style: "destructive", onPress: logout },
-    ]);
-  };
-
   const handleConfirmDelete = (student) => {
     setSelectedStudentForAction(null);
     Alert.alert(
@@ -139,46 +132,43 @@ export default function StudentListScreen({ route, navigation }) {
   return (
     <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
       <View className="flex-1 bg-slate-50">
-        {/* Header đồng nhất với Trang cá nhân Sinh viên */}
+        {/* Header gọn: tiêu đề + chạm avatar để mở màn Thông Tin */}
         <View className="bg-slate-900 px-5 pt-3 pb-5 rounded-b-3xl">
-          <View className="flex-row items-center justify-between mb-3.5">
-            <View className={`flex-row items-center px-3 py-1.5 rounded-full border ${roleMeta.badgeBg}`}>
-              <View className={`w-2 h-2 rounded-full ${roleMeta.dot} mr-2`} />
-              <Text className={`text-xs font-bold ${roleMeta.badgeText}`}>
-                {roleMeta.label}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleConfirmLogout}
-              hitSlop={8}
-              className="flex-row items-center bg-rose-500/20 border border-rose-400/40 px-3.5 py-2 rounded-xl"
-            >
-              <Ionicons name="log-out-outline" size={18} color="#fda4af" />
-              <Text className="text-xs text-rose-200 font-bold ml-1.5">Đăng xuất</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View className="flex-row items-center">
-            {user?.avatar ? (
-              <Image
-                source={{ uri: user.avatar }}
-                className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-700"
-              />
-            ) : (
-              <View className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-800 items-center justify-center">
-                <Ionicons name="person" size={26} color="#93c5fd" />
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 pr-3">
+              <View className="flex-row items-center mb-1.5">
+                <View className={`w-2 h-2 rounded-full ${roleMeta.dot} mr-2`} />
+                <Text className={`text-xs font-bold ${roleMeta.badgeText}`}>
+                  {roleMeta.label}
+                </Text>
               </View>
-            )}
-            <View className="flex-1">
-              <Text className="text-lg font-extrabold text-white" numberOfLines={1}>
-                {user?.name || "Người dùng"}
+              <Text className="text-xl font-extrabold text-white">
+                Danh Sách Sinh Viên
               </Text>
               <Text className="text-xs text-slate-300 mt-0.5">
                 Khoa Công nghệ Thông tin • {filteredStudents.length} sinh viên
               </Text>
             </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("ProfileTab")}
+              className="items-center"
+            >
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-700"
+                />
+              ) : (
+                <View className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-800 items-center justify-center">
+                  <Ionicons name="person" size={22} color="#93c5fd" />
+                </View>
+              )}
+              <Text className="text-[10px] font-semibold text-slate-300 mt-1">
+                Thông tin
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -264,27 +254,36 @@ export default function StudentListScreen({ route, navigation }) {
 
           {/* Bộ lọc phạm vi cho Giảng viên / CVHT */}
           {user?.role === "lecturer" && !classFilterId && (
-            <View className="flex-row mt-2.5 bg-slate-200/70 p-1 rounded-xl">
+            <View className="flex-row mt-2.5 bg-slate-200 p-1 rounded-xl">
               {[
                 { key: "advised", label: "Lớp tôi cố vấn" },
                 { key: "all", label: "Toàn Khoa" },
-              ].map((sc) => (
-                <TouchableOpacity
-                  key={sc.key}
-                  onPress={() => setLecturerScope(sc.key)}
-                  className={`flex-1 py-2 rounded-lg items-center ${
-                    lecturerScope === sc.key ? "bg-white shadow-sm" : ""
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      lecturerScope === sc.key ? "text-indigo-700" : "text-slate-600"
-                    }`}
+              ].map((sc) => {
+                const isActive = lecturerScope === sc.key;
+                return (
+                  <TouchableOpacity
+                    key={sc.key}
+                    onPress={() => setLecturerScope(sc.key)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 8,
+                      alignItems: "center",
+                      backgroundColor: isActive ? "#ffffff" : "transparent",
+                    }}
                   >
-                    {sc.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: isActive ? "#4338ca" : "#475569",
+                      }}
+                    >
+                      {sc.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
 
@@ -298,25 +297,34 @@ export default function StudentListScreen({ route, navigation }) {
               { key: "active", label: "Đang học" },
               { key: "on_leave", label: "Bảo lưu" },
               { key: "graduated", label: "Tốt nghiệp" },
-            ].map((tab) => (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => setSelectedFilter(tab.key)}
-                className={`px-4 py-2 rounded-full mr-2 ${
-                  selectedFilter === tab.key
-                    ? "bg-blue-600"
-                    : "bg-white border border-slate-200"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-bold ${
-                    selectedFilter === tab.key ? "text-white" : "text-slate-600"
-                  }`}
+            ].map((tab) => {
+              const isActive = selectedFilter === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  onPress={() => setSelectedFilter(tab.key)}
+                  style={{
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    borderRadius: 9999,
+                    marginRight: 8,
+                    backgroundColor: isActive ? "#2563eb" : "#ffffff",
+                    borderWidth: 1,
+                    borderColor: isActive ? "#2563eb" : "#e2e8f0",
+                  }}
                 >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "700",
+                      color: isActive ? "#ffffff" : "#475569",
+                    }}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
 

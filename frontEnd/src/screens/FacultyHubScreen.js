@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, TouchableOpacity, ScrollView, Image, Alert } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
@@ -12,16 +12,9 @@ const getRoleLabel = (role) => {
 };
 
 export default function FacultyHubScreen({ navigation }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const canManageRoles = hasPermission(user?.role, "system.manage_roles");
   const canViewLecturers = hasPermission(user?.role, "lecturer.view");
-
-  const handleConfirmLogout = () => {
-    Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?", [
-      { text: "Hủy", style: "cancel" },
-      { text: "Đăng xuất", style: "destructive", onPress: logout },
-    ]);
-  };
 
   const MENU_ITEMS = [
     ...(canManageRoles
@@ -125,36 +118,43 @@ export default function FacultyHubScreen({ navigation }) {
         contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header đồng nhất với Trang cá nhân Sinh viên & Danh sách SV */}
+        {/* Header gọn: tiêu đề + chạm avatar để mở màn Thông Tin */}
         <View className="bg-slate-900 px-5 pt-3 pb-6 rounded-b-3xl">
-          <View className="flex-row items-center justify-between mb-3.5">
-            <View className="flex-row items-center bg-slate-800 px-3 py-1.5 rounded-full">
-              <Ionicons name="apps" size={14} color="#93c5fd" />
-              <Text className="text-xs font-semibold text-slate-200 ml-1.5">
-                {getRoleLabel(user?.role)}
-              </Text>
-            </View>
-          </View>
-
-          <View className="flex-row items-center">
-            {user?.avatar ? (
-              <Image
-                source={{ uri: user.avatar }}
-                className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-700"
-              />
-            ) : (
-              <View className="w-14 h-14 rounded-full border-2 border-blue-400 mr-3.5 bg-slate-800 items-center justify-center">
-                <Ionicons name="person" size={26} color="#93c5fd" />
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 pr-3">
+              <View className="flex-row items-center mb-1.5">
+                <Ionicons name="apps" size={14} color="#93c5fd" />
+                <Text className="text-xs font-semibold text-blue-200 ml-1.5">
+                  {getRoleLabel(user?.role)}
+                </Text>
               </View>
-            )}
-            <View className="flex-1">
-              <Text className="text-lg font-extrabold text-white" numberOfLines={1}>
-                {user?.name || "Nghiệp vụ Khoa"}
+              <Text className="text-xl font-extrabold text-white">
+                Nghiệp Vụ & Tiện Ích Khoa
               </Text>
               <Text className="text-xs text-slate-300 mt-0.5">
-                Trung tâm điều phối học vụ, rèn luyện, doanh nghiệp & tốt nghiệp
+                Điều phối học vụ, rèn luyện, doanh nghiệp & tốt nghiệp
               </Text>
             </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("ProfileTab")}
+              className="items-center"
+            >
+              {user?.avatar ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-700"
+                />
+              ) : (
+                <View className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-800 items-center justify-center">
+                  <Ionicons name="person" size={22} color="#93c5fd" />
+                </View>
+              )}
+              <Text className="text-[10px] font-semibold text-slate-300 mt-1">
+                Thông tin
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -192,18 +192,6 @@ export default function FacultyHubScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-
-          {/* Nút Đăng xuất lớn, đồng nhất với Trang cá nhân Sinh viên */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleConfirmLogout}
-            className="mt-3 bg-rose-50 border border-rose-200 rounded-2xl py-4 px-5 flex-row items-center justify-center"
-          >
-            <Ionicons name="log-out-outline" size={20} color="#e11d48" />
-            <Text className="text-rose-600 font-bold text-sm ml-2">
-              Đăng xuất tài khoản
-            </Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>

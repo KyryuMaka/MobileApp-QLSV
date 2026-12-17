@@ -653,8 +653,9 @@ export const fetchTimetable = async ({
   classId = null,
   dayOfWeek = null,
   semesterId = null,
+  date = null, // "YYYY-MM-DD" (lọc theo khoảng startDate..endDate)
 } = {}) => {
-  await simulateDelay(100);
+  await simulateDelay(60);
   let targetClassId = classId;
 
   if (studentId && !targetClassId) {
@@ -672,6 +673,13 @@ export const fetchTimetable = async ({
   if (semesterId) {
     list = list.filter((item) => item.semesterId === semesterId);
   }
+  if (date) {
+    list = list.filter((item) => {
+      const afterStart = !item.startDate || date >= item.startDate;
+      const beforeEnd = !item.endDate || date <= item.endDate;
+      return afterStart && beforeEnd;
+    });
+  }
   if (dayOfWeek) {
     list = list.filter((item) => Number(item.dayOfWeek) === Number(dayOfWeek));
   }
@@ -680,12 +688,14 @@ export const fetchTimetable = async ({
     const sub = subjectsDb.find((s) => s.id === item.subjectId);
     const lec = lecturersDb.find((l) => l.id === item.lecturerId);
     const cls = classesDb.find((c) => c.id === item.classId);
+    const sem = semestersDb.find((s) => s.id === item.semesterId);
     return {
       ...item,
       subjectCode: sub?.subjectCode || "",
       subjectName: sub?.name || "Học phần",
       lecturer: formatLecturer(lec),
       classGroup: cls?.className || "",
+      semesterCode: sem?.code || "",
     };
   });
 };

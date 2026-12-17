@@ -6,15 +6,14 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { fetchStudentById } from "../services/api";
+import { fetchStudentById, hasPermission } from "../services/api";
 
 export default function StudentHomeScreen({ navigation }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -36,13 +35,6 @@ export default function StudentHomeScreen({ navigation }) {
     return unsubscribe;
   }, [navigation, user?.studentId]);
 
-  const handleConfirmLogout = () => {
-    Alert.alert("Đăng xuất", "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản sinh viên?", [
-      { text: "Hủy", style: "cancel" },
-      { text: "Đăng xuất", style: "destructive", onPress: logout },
-    ]);
-  };
-
   if (loading || !student) {
     return (
       <SafeAreaView className="flex-1 bg-slate-50 items-center justify-center" edges={["top"]}>
@@ -52,6 +44,7 @@ export default function StudentHomeScreen({ navigation }) {
   }
 
   const tuition = student.currentTuition;
+  const canViewLecturers = hasPermission(user?.role, "lecturer.view");
 
   return (
     <SafeAreaView className="flex-1 bg-slate-900" edges={["top"]}>
@@ -60,39 +53,37 @@ export default function StudentHomeScreen({ navigation }) {
         contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Sinh viên */}
-        <View className="bg-slate-900 px-5 pt-4 pb-7 rounded-b-3xl">
-          <View className="flex-row items-center justify-between mb-4">
-            <View className="flex-row items-center bg-slate-800 px-3 py-1.5 rounded-full">
-              <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
-              <Text className="text-xs font-semibold text-slate-200">
-                Cổng thông tin Sinh viên
+        {/* Header Trang Chủ Sinh viên (bấm avatar để sang màn Thông Tin) */}
+        <View className="bg-slate-900 px-5 pt-4 pb-6 rounded-b-3xl">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 pr-3">
+              <View className="flex-row items-center mb-1.5">
+                <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
+                <Text className="text-xs font-semibold text-emerald-300">
+                  Cổng thông tin Sinh viên
+                </Text>
+              </View>
+              <Text className="text-xl font-extrabold text-white" numberOfLines={1}>
+                Xin chào, {student.fullName}
               </Text>
-            </View>
-            <View className="bg-blue-500/20 border border-blue-400/30 px-2.5 py-1 rounded-full">
-              <Text className="text-[11px] font-bold text-blue-200">
-                {student.className}
-              </Text>
-            </View>
-          </View>
-
-          <View className="flex-row items-center">
-            <Image
-              source={{ uri: student.avatar }}
-              className="w-16 h-16 rounded-full border-2 border-blue-400 mr-4 bg-slate-700"
-            />
-            <View className="flex-1">
-              <Text className="text-xl font-extrabold text-white">{student.fullName}</Text>
               <Text className="text-xs text-blue-200 font-semibold mt-1">
-                MSSV: {student.studentCode} • {student.courseYear}
-              </Text>
-              <Text className="text-xs text-slate-300 mt-0.5" numberOfLines={1}>
-                {student.major}
-              </Text>
-              <Text className="text-[11px] text-slate-400 mt-0.5" numberOfLines={1}>
-                CVHT: {student.advisorName}
+                {student.studentCode} • Lớp {student.className}
               </Text>
             </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("ProfileTab")}
+              className="items-center"
+            >
+              <Image
+                source={{ uri: student.avatar }}
+                className="w-12 h-12 rounded-full border-2 border-blue-400 bg-slate-700"
+              />
+              <Text className="text-[10px] font-semibold text-slate-300 mt-1">
+                Thông tin
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -218,17 +209,26 @@ export default function StudentHomeScreen({ navigation }) {
             <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
           </TouchableOpacity>
 
-          {/* Nút Đăng xuất lớn, rõ ràng, dễ bấm bằng 1 tay */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleConfirmLogout}
-            className="mt-6 bg-rose-50 border border-rose-200 rounded-2xl py-4 px-5 flex-row items-center justify-center"
-          >
-            <Ionicons name="log-out-outline" size={20} color="#e11d48" />
-            <Text className="text-rose-600 font-bold text-sm ml-2">
-              Đăng xuất tài khoản
-            </Text>
-          </TouchableOpacity>
+          {canViewLecturers && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => navigation.navigate("LecturerListScreen")}
+              className="bg-white p-4 rounded-2xl border border-slate-100 flex-row items-center justify-between shadow-sm mt-3"
+            >
+              <View className="flex-row items-center flex-1">
+                <View className="w-11 h-11 bg-violet-50 rounded-xl items-center justify-center mr-3">
+                  <Ionicons name="briefcase-outline" size={22} color="#7c3aed" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-slate-800">Danh Sách Giảng Viên Khoa</Text>
+                  <Text className="text-xs text-slate-400 mt-0.5">
+                    Tra cứu thông tin liên hệ giảng viên & cố vấn học tập
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

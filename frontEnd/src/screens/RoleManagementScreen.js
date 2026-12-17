@@ -179,9 +179,15 @@ export default function RoleManagementScreen() {
               <TouchableOpacity
                 key={tab.key}
                 onPress={() => setActiveTab(tab.key)}
-                className={`flex-1 flex-row items-center justify-center py-2 rounded-lg ${
-                  active ? "bg-purple-600" : ""
-                }`}
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: active ? "#9333ea" : "transparent",
+                }}
               >
                 <Ionicons
                   name={tab.icon}
@@ -189,9 +195,12 @@ export default function RoleManagementScreen() {
                   color={active ? "#ffffff" : "#94a3b8"}
                 />
                 <Text
-                  className={`text-xs font-bold ml-1 ${
-                    active ? "text-white" : "text-slate-400"
-                  }`}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    marginLeft: 4,
+                    color: active ? "#ffffff" : "#94a3b8",
+                  }}
                 >
                   {tab.label}
                 </Text>
@@ -308,60 +317,101 @@ export default function RoleManagementScreen() {
               Chọn vai trò để bật/tắt quyền thao tác (áp dụng ngay trên toàn ứng dụng):
             </Text>
             <View className="flex-row flex-wrap mb-3">
-              {ROLE_OPTIONS.map((opt) => (
-                <TouchableOpacity
-                  key={opt.key}
-                  onPress={() => setSelectedRoleForMatrix(opt.key)}
-                  className={`px-3 py-1.5 rounded-full mr-2 mb-2 ${
-                    selectedRoleForMatrix === opt.key ? "bg-purple-600" : "bg-white border border-slate-200"
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      selectedRoleForMatrix === opt.key ? "text-white" : "text-slate-600"
-                    }`}
-                  >
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <View className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-              {permDefs.map((perm, idx) => {
-                const rule = permMatrix.find(
-                  (rp) =>
-                    rp.role === selectedRoleForMatrix &&
-                    rp.permissionKey === perm.key
-                );
-                const enabled =
-                  selectedRoleForMatrix === "super_admin"
-                    ? true
-                    : Boolean(rule?.allowed);
+              {ROLE_OPTIONS.map((opt) => {
+                const isActive = selectedRoleForMatrix === opt.key;
                 return (
-                  <View
-                    key={perm.key}
-                    className={`px-4 py-3 flex-row items-center justify-between ${
-                      idx > 0 ? "border-t border-slate-100" : ""
-                    }`}
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => setSelectedRoleForMatrix(opt.key)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 9999,
+                      marginRight: 8,
+                      marginBottom: 8,
+                      backgroundColor: isActive ? "#9333ea" : "#ffffff",
+                      borderWidth: 1,
+                      borderColor: isActive ? "#9333ea" : "#e2e8f0",
+                    }}
                   >
-                    <View className="flex-1 pr-3">
-                      <Text className="text-xs font-bold text-slate-800">{perm.label}</Text>
-                      <Text className="text-[11px] text-slate-400 mt-0.5">
-                        {perm.group} • {perm.key}
-                      </Text>
-                    </View>
-                    <Switch
-                      value={enabled}
-                      disabled={selectedRoleForMatrix === "super_admin"}
-                      onValueChange={() => handleTogglePermission(perm.key)}
-                      trackColor={{ false: "#e2e8f0", true: "#a855f7" }}
-                      thumbColor="#ffffff"
-                    />
-                  </View>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: isActive ? "#ffffff" : "#475569",
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
                 );
               })}
             </View>
+
+            {Array.from(new Set(permDefs.map((p) => p.group))).map((groupName) => {
+              const groupPerms = permDefs.filter((p) => p.group === groupName);
+              const isSystemGroup = groupName.includes("Phân quyền");
+              return (
+                <View key={groupName} className="mb-3.5">
+                  <View className="flex-row items-center justify-between mb-1.5 px-1">
+                    <Text
+                      className={`text-xs font-extrabold uppercase tracking-wider ${
+                        isSystemGroup ? "text-purple-700" : "text-slate-500"
+                      }`}
+                    >
+                      {groupName}
+                    </Text>
+                    {isSystemGroup && (
+                      <Text className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full">
+                        Quyền nhạy cảm
+                      </Text>
+                    )}
+                  </View>
+
+                  <View
+                    className={`bg-white rounded-2xl border shadow-sm overflow-hidden ${
+                      isSystemGroup ? "border-purple-200" : "border-slate-100"
+                    }`}
+                  >
+                    {groupPerms.map((perm, idx) => {
+                      const rule = permMatrix.find(
+                        (rp) =>
+                          rp.role === selectedRoleForMatrix &&
+                          rp.permissionKey === perm.key
+                      );
+                      const enabled =
+                        selectedRoleForMatrix === "super_admin"
+                          ? true
+                          : Boolean(rule?.allowed);
+                      return (
+                        <View
+                          key={perm.key}
+                          className={`px-4 py-3 flex-row items-center justify-between ${
+                            idx > 0 ? "border-t border-slate-100" : ""
+                          }`}
+                        >
+                          <View className="flex-1 pr-3">
+                            <Text className="text-xs font-bold text-slate-800">
+                              {perm.label}
+                            </Text>
+                            <Text className="text-[11px] text-slate-400 mt-0.5">
+                              {perm.key}
+                            </Text>
+                          </View>
+                          <Switch
+                            value={enabled}
+                            disabled={selectedRoleForMatrix === "super_admin"}
+                            onValueChange={() => handleTogglePermission(perm.key)}
+                            trackColor={{ false: "#e2e8f0", true: "#a855f7" }}
+                            thumbColor="#ffffff"
+                          />
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
           </View>
         )}
 

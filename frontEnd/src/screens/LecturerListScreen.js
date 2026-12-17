@@ -28,7 +28,9 @@ const TITLE_OPTIONS = ["Giảng viên", "Cố vấn học tập", "Phó Khoa", "
 export default function LecturerListScreen({ navigation }) {
   const { user } = useAuth();
   const canView = hasPermission(user?.role, "lecturer.view");
-  const canManage = hasPermission(user?.role, "lecturer.manage");
+  const canCreate = hasPermission(user?.role, "lecturer.create");
+  const canEdit = hasPermission(user?.role, "lecturer.edit");
+  const canDelete = hasPermission(user?.role, "lecturer.delete");
 
   const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -302,21 +304,22 @@ export default function LecturerListScreen({ navigation }) {
                   <Text className="text-xs font-bold text-slate-700 ml-1">Email</Text>
                 </TouchableOpacity>
 
-                {canManage && (
-                  <>
-                    <TouchableOpacity
-                      onPress={() => openEditModal(item)}
-                      className="ml-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 items-center justify-center"
-                    >
-                      <Ionicons name="create-outline" size={16} color="#2563eb" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleDelete(item)}
-                      className="ml-2 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 items-center justify-center"
-                    >
-                      <Ionicons name="trash-outline" size={16} color="#e11d48" />
-                    </TouchableOpacity>
-                  </>
+                {canEdit && (
+                  <TouchableOpacity
+                    onPress={() => openEditModal(item)}
+                    className="ml-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 items-center justify-center"
+                  >
+                    <Ionicons name="create-outline" size={16} color="#2563eb" />
+                  </TouchableOpacity>
+                )}
+
+                {canDelete && (
+                  <TouchableOpacity
+                    onPress={() => handleDelete(item)}
+                    className="ml-2 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 items-center justify-center"
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#e11d48" />
+                  </TouchableOpacity>
                 )}
               </View>
             </View>
@@ -324,8 +327,8 @@ export default function LecturerListScreen({ navigation }) {
         />
       )}
 
-      {/* Nút FAB Thêm Giảng viên (chỉ hiện khi có quyền lecturer.manage) */}
-      {canManage && (
+      {/* Nút FAB Thêm Giảng viên (chỉ hiện khi có quyền lecturer.create) */}
+      {canCreate && (
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={openCreateModal}
