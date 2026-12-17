@@ -13,7 +13,9 @@
 - **Tiện ích:** Sinh mã vạch **Code 39** thuần JS cho Thẻ Sinh Viên Điện Tử (`src/utils/code39.js`), `axios` (`src/api/client.js`)
 
 ### Backend (`backEnd/`)
-- Thư mục `backEnd/` đang chuẩn bị triển khai REST API & cơ sở dữ liệu SQL ánh xạ trực tiếp từ 26 bảng dữ liệu trong `frontEnd/src/data/tables/`.
+- **Framework:** Node.js (ESM) + Express (`^4.21.2`)
+- **ORM & Database:** Sequelize (`^6.37.5`) + `mysql2` kết nối **MySQL (XAMPP)** (`utf8mb4_unicode_ci`), kèm file DDL `backEnd/sql/schema.sql` và script `npm run seed` nạp toàn bộ **26 bảng** từ dữ liệu mẫu.
+- **Bảo mật & Middleware:** JWT (`jsonwebtoken`), mã hóa mật khẩu `bcryptjs`, kiểm tra quyền RBAC động (`requirePermission`) trực tiếp từ bảng `role_permissions`, `helmet`, `cors`, `morgan`.
 
 ---
 
@@ -72,8 +74,21 @@ Toàn bộ dữ liệu tĩnh được tổ chức theo nguyên tắc **1 file = 
 
 ```text
 MobileApp-QLSV/
-├── backEnd/                    # Backend API & SQL (chuẩn bị triển khai)
-│   └── index.js
+├── backEnd/                    # Backend REST API (Express + Sequelize + MySQL/XAMPP)
+│   ├── .env.example            # Cấu hình DB XAMPP & JWT_SECRET
+│   ├── package.json
+│   ├── index.js
+│   ├── sql/
+│   │   └── schema.sql          # DDL tạo 26 bảng MySQL (import được qua phpMyAdmin)
+│   └── src/
+│       ├── app.js              # Khởi tạo Express app & mount routes
+│       ├── server.js           # Kết nối MySQL & khởi chạy HTTP server
+│       ├── config/database.js  # Kết nối Sequelize + tự tạo database qlsv_db
+│       ├── models/             # 26 Sequelize Models + index.js (PK/FK/Associations)
+│       ├── middlewares/        # auth.js (JWT), rbac.js (RBAC động), errorHandler.js
+│       ├── routes/             # auth, admin, master, academic, faculty (Full CRUD + Analytics)
+│       ├── seeders/            # syncDb.js & seed.js (nạp dữ liệu mẫu 26 bảng + bcrypt)
+│       └── utils/helpers.js    # JOIN helpers, tính GPA/ĐRL, AuditLog, Notifications
 └── frontEnd/                   # Ứng dụng Expo / React Native
     ├── App.js                  # Entry component (SafeAreaProvider + AuthProvider + AppNavigator)
     ├── package.json
@@ -122,10 +137,23 @@ npm run ios       # Chạy trên iOS Simulator (macOS)
 npm run web       # Chạy trên trình duyệt Web
 ```
 
+### Các bước chạy Backend (Express + MySQL XAMPP)
+
+1. Mở **XAMPP Control Panel** và bấm **Start** cho dịch vụ **MySQL** (mặc định cổng `3306`, user `root`, mật khẩu rỗng).
+2. Cài thư viện, nạp 26 bảng + dữ liệu mẫu và chạy server:
+
+```bash
+cd backEnd
+npm install
+npm run seed    # Tự tạo DB qlsv_db, tạo 26 bảng & nạp dữ liệu mẫu (mật khẩu mặc định: 123)
+npm run dev     # Khởi chạy Express tại http://localhost:3000/api
+```
+
+> Kiểm tra nhanh tại trình duyệt: `http://localhost:3000/api/health` (hoặc import file `backEnd/sql/schema.sql` trên phpMyAdmin để xem sơ đồ ERD 26 bảng).
+
 ---
 
-## 7. Lộ trình giai đoạn tiếp theo (Backend & SQL)
+## 7. Kết nối Frontend ↔ Backend (Đã hoàn tất)
 
-1. Khởi tạo script `schema.sql` và `seed.sql` ánh xạ 1-1 từ 26 bảng trong `frontEnd/src/data/tables/`.
-2. Xây dựng REST API (`backEnd/`) với xác thực **JWT**, mã hóa mật khẩu (`bcrypt`) và middleware kiểm tra quyền RBAC.
-3. Chuyển các hàm trong `frontEnd/src/services/api.js` sang gọi API thật qua `frontEnd/src/api/client.js` (không cần thay đổi giao diện 24 màn hình).
+- [frontEnd/src/api/client.js](frontEnd/src/api/client.js) tự động nhận diện địa chỉ máy chủ Express (`localhost:3000` trên Web/iOS, `10.0.2.2:3000` trên Android Emulator, và **tự lấy IP LAN từ Metro** khi mở trên **Expo Go điện thoại thật**). Nếu muốn chỉ định IP thủ công, tạo file `frontEnd/.env` với `EXPO_PUBLIC_API_URL=http://<IP_LAN>:3000/api`.
+- [frontEnd/src/services/api.js](frontEnd/src/services/api.js) đã nối toàn bộ **102 hàm nghiệp vụ** sang Express + Sequelize + MySQL (XAMPP), kèm JWT Bearer Token và đồng bộ Ma trận quyền RBAC động.

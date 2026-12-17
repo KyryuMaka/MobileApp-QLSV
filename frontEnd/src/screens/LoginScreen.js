@@ -8,28 +8,37 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from "../api/client";
 
 export default function LoginScreen() {
   const { login } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = (u = username, p = password) => {
+  const handleLogin = async (u = username, p = password) => {
     if (!u.trim() || !p) {
       Alert.alert("Thông báo", "Vui lòng nhập tài khoản và mật khẩu!");
       return;
     }
-    const res = login(u, p);
-    if (!res.success) {
-      Alert.alert("Đăng nhập thất bại", res.message);
+    setSubmitting(true);
+    try {
+      const res = await login(u, p);
+      if (!res.success) {
+        Alert.alert("Đăng nhập thất bại", res.message);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const fillQuickAccount = (userAccount, passAccount) => {
+    if (submitting) return;
     setUsername(userAccount);
     setPassword(passAccount);
     handleLogin(userAccount, passAccount);
@@ -72,6 +81,7 @@ export default function LoginScreen() {
                 value={username}
                 onChangeText={setUsername}
                 autoCapitalize="none"
+                editable={!submitting}
                 className="flex-1 ml-2 text-sm text-slate-800"
               />
             </View>
@@ -89,6 +99,7 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
+                editable={!submitting}
                 className="flex-1 ml-2 text-sm text-slate-800"
               />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
@@ -102,10 +113,15 @@ export default function LoginScreen() {
           </View>
 
           <TouchableOpacity
+            disabled={submitting}
             onPress={() => handleLogin()}
             className="bg-blue-600 rounded-2xl py-4 items-center justify-center mt-6 shadow-md shadow-blue-500/30"
           >
-            <Text className="text-white font-bold text-base">Đăng Nhập</Text>
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text className="text-white font-bold text-base">Đăng Nhập</Text>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -116,6 +132,7 @@ export default function LoginScreen() {
           </Text>
           <View className="space-y-2">
             <TouchableOpacity
+              disabled={submitting}
               onPress={() => fillQuickAccount("superadmin", "123")}
               className="bg-purple-50 border border-purple-200 py-2.5 px-4 rounded-xl flex-row items-center justify-between mb-2"
             >
@@ -127,6 +144,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              disabled={submitting}
               onPress={() => fillQuickAccount("admin", "123")}
               className="bg-slate-100 py-2.5 px-4 rounded-xl flex-row items-center justify-between mb-2"
             >
@@ -137,6 +155,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              disabled={submitting}
               onPress={() => fillQuickAccount("gv_ha", "123")}
               className="bg-slate-100 py-2.5 px-4 rounded-xl flex-row items-center justify-between mb-2"
             >
@@ -147,6 +166,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              disabled={submitting}
               onPress={() => fillQuickAccount("SV001", "123")}
               className="bg-slate-100 py-2.5 px-4 rounded-xl flex-row items-center justify-between"
             >
@@ -156,6 +176,10 @@ export default function LoginScreen() {
               <Ionicons name="person" size={16} color="#059669" />
             </TouchableOpacity>
           </View>
+
+          <Text className="text-[10px] text-center text-slate-400 mt-5">
+            Kết nối máy chủ: {API_BASE_URL}
+          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

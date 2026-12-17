@@ -1,13 +1,13 @@
 import React, { createContext, useState, useContext } from "react";
-import { authenticateUser } from "../services/api";
+import { authenticateUser, logoutUser } from "../services/api";
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // null = Chưa đăng nhập
 
-  const login = (username, password) => {
-    const result = authenticateUser(username, password);
+  const login = async (username, password) => {
+    const result = await authenticateUser(username, password);
     if (result.success) {
       setUser(result.user);
       return { success: true };
@@ -16,6 +16,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    logoutUser();
     setUser(null);
   };
 
